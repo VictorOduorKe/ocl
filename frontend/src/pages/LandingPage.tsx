@@ -10,12 +10,12 @@ import OclSection from '../components/OclSection';
 import CtaSection from '../components/CtaSection';
 import Footer from '../components/Footer';
 import UpcomingModal from '../components/UpcomingModal';
+import SeoPageContent from '../seo/SeoPageContent';
 
 export default function LandingPage() {
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
     title: '',
-    milestone: '',
     description: ''
   });
 
@@ -23,7 +23,6 @@ export default function LandingPage() {
     setModalConfig({
       isOpen: true,
       title: details.title,
-      milestone: details.milestone,
       description: details.description
     });
   }
@@ -36,6 +35,7 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-navy-900 selection:text-white">
       <main className="flex-1">
         <HeroSection onOpenUpcoming={handleOpenUpcoming} />
+        <SeoPageContent pageKey="home" />
         <ThematicAreasSection />
         <FeaturesSection onOpenUpcoming={handleOpenUpcoming} />
         <HowItWorksSection />
@@ -49,7 +49,6 @@ export default function LandingPage() {
         isOpen={modalConfig.isOpen}
         onClose={handleCloseUpcoming}
         title={modalConfig.title}
-        milestone={modalConfig.milestone}
         description={modalConfig.description}
       />
     </div>

@@ -1,32 +1,87 @@
 import React from 'react';
-import { History, FileText } from 'lucide-react';
-import EmptyState from './EmptyState';
+import { Link } from 'react-router-dom';
+import { ArrowRight, FileText, Vote } from 'lucide-react';
 
-export default function RecentActivity({ onReportClick }: { onReportClick?: () => void }) {
+export interface DashboardActivity {
+  id: string;
+  kind: 'report' | 'petition';
+  title: string;
+  description: string;
+  date: string;
+  href: string;
+}
+
+interface RecentActivityProps {
+  activities: DashboardActivity[];
+  loading: boolean;
+}
+
+export default function RecentActivity({ activities, loading }: RecentActivityProps) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-        <div className="flex items-center gap-2">
-          <History className="w-4 h-4 text-navy-900" />
-          <h3 className="text-sm font-bold text-slate-900">Recent Civic Activity</h3>
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+        <h2 className="text-sm font-bold text-slate-900">Recent Civic Activity</h2>
+        <span className="text-xs text-slate-500">Reports and petitions</span>
+      </div>
+
+      {loading ? (
+        <p className="py-6 text-center text-sm text-slate-500" role="status">Loading your activity…</p>
+      ) : activities.length === 0 ? (
+        <div className="py-8 text-center">
+          <p className="text-sm font-semibold text-slate-800">No activity to show yet</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Reports you submit and petitions you sign will appear here.
+          </p>
+          <Link
+            to="/reports/new"
+            className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-navy-900 px-4 text-xs font-semibold text-white hover:bg-navy-950"
+          >
+            Submit a report
+          </Link>
         </div>
-        <span className="text-[11px] font-medium text-slate-500">Last 30 Days</span>
-      </div>
+      ) : (
+        <ol className="divide-y divide-slate-100">
+          {activities.map((activity) => {
+            const Icon = activity.kind === 'report' ? FileText : Vote;
+            const date = new Date(activity.date);
+            const dateLabel = Number.isNaN(date.getTime())
+              ? activity.date
+              : date.toLocaleString('en-KE', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                });
 
-      <div className="py-2">
-        <EmptyState
-          icon={FileText}
-          title="No recent activity yet"
-          description="Your submitted reports, status progression updates, and civic engagements will be recorded here chronologically."
-          actionText="Submit New Report"
-          actionLink="/reports/new"
-        />
-      </div>
+            return (
+              <li key={activity.id}>
+                <Link
+                  to={activity.href}
+                  className="flex items-start gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                >
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-navy-200 bg-navy-50 text-navy-900">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-slate-900">{activity.title}</span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-600">{activity.description}</span>
+                    <time dateTime={activity.date} className="mt-1 block text-[11px] text-slate-500">
+                      {dateLabel}
+                    </time>
+                  </span>
+                  <ArrowRight className="mt-2 h-4 w-4 shrink-0 text-slate-400" />
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-        <span>Integrated with Article 35 Transparency</span>
-        <span className="font-medium text-navy-900">0 events recorded</span>
+      <div className="mt-3 flex flex-wrap gap-3 border-t border-slate-100 pt-3 text-xs font-semibold">
+        <Link to="/reports/my" className="text-navy-900 hover:underline">All reports</Link>
+        <Link to="/my-petitions" className="text-navy-900 hover:underline">My petitions</Link>
       </div>
-    </div>
+    </section>
   );
 }

@@ -180,7 +180,7 @@ export default function IncidentDetailPage() {
   const handlePublishUpdate = async (messageText: string) => {
     setIsSubmitting(true);
     try {
-      const res = await adminIncidentApi.addCitizenUpdate(reference as string, { message: messageText });
+      const res = await adminIncidentApi.addCitizenUpdate(reference as string, { updateText: messageText });
       if (res.success) {
         showNotification('Citizen update published successfully.');
         await fetchIncidentDetail();
@@ -475,7 +475,7 @@ export default function IncidentDetailPage() {
 
           {/* Citizen Updates Panel */}
           <CitizenUpdatesPanel
-            updates={incident.citizen_updates}
+            updates={incident.updates}
             userRole={userRole}
             onPublishUpdate={handlePublishUpdate}
             isSubmitting={isSubmitting}

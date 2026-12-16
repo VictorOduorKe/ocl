@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { OrganisationSettings } from '../../types';
 import { contactApi } from '../../services/api';
+import { useSeoPageData } from '../../seo/SeoContext';
 
 interface OrganisationContactDetailsProps {
   variant?: 'full' | 'compact' | 'card';
@@ -24,8 +25,9 @@ export default function OrganisationContactDetails({
   className = '',
   showMapPlaceholder = true
 }: OrganisationContactDetailsProps) {
-  const [settings, setSettings] = useState<OrganisationSettings | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: initialSettings } = useSeoPageData<OrganisationSettings>('organisationContact');
+  const [settings, setSettings] = useState<OrganisationSettings | null>(initialSettings);
+  const [loading, setLoading] = useState(!initialSettings);
 
   useEffect(() => {
     let isMounted = true;
@@ -33,7 +35,46 @@ export default function OrganisationContactDetails({
       .getContactInfo()
       .then((res) => {
         if (isMounted) {
-          setSettings(res?.data || res || null);
+          const value = res?.data || res;
+          if (!value || typeof value !== 'object') {
+            setSettings(null);
+            return;
+          }
+          const contact = value as Record<string, unknown>;
+          setSettings({
+            id: typeof contact.id === 'number' ? contact.id : 0,
+            organisation_name: String(contact.organisation_name ?? contact.name ?? ''),
+            official_email: String(contact.official_email ?? ''),
+            primary_phone: String(contact.primary_phone ?? ''),
+            alternative_phone: typeof contact.alternative_phone === 'string' ? contact.alternative_phone : null,
+            official_website_url: typeof contact.official_website_url === 'string'
+              ? contact.official_website_url
+              : typeof contact.website_url === 'string' ? contact.website_url : null,
+            country: String(contact.country ?? ''),
+            county: String(contact.county ?? ''),
+            city: String(contact.city ?? ''),
+            physical_address: String(contact.physical_address ?? ''),
+            building_or_street: typeof contact.building_or_street === 'string' ? contact.building_or_street : null,
+            postal_address: typeof contact.postal_address === 'string' ? contact.postal_address : null,
+            postal_code: typeof contact.postal_code === 'string' ? contact.postal_code : null,
+            general_enquiries_email: String(contact.general_enquiries_email ?? ''),
+            partnership_enquiries_email: typeof contact.partnership_enquiries_email === 'string'
+              ? contact.partnership_enquiries_email
+              : typeof contact.partnerships_email === 'string' ? contact.partnerships_email : null,
+            public_engagement_email: typeof contact.public_engagement_email === 'string' ? contact.public_engagement_email : null,
+            office_working_hours: typeof contact.office_working_hours === 'string'
+              ? contact.office_working_hours
+              : typeof contact.working_hours === 'string' ? contact.working_hours : null,
+            additional_contact_instructions: typeof contact.additional_contact_instructions === 'string'
+              ? contact.additional_contact_instructions
+              : typeof contact.contact_instructions === 'string' ? contact.contact_instructions : null,
+            is_publicly_visible: contact.is_publicly_visible !== false,
+            show_physical_address: contact.show_physical_address === true
+              || Boolean(contact.physical_address || contact.building_or_street || contact.postal_address),
+            show_phone_numbers: contact.show_phone_numbers === true
+              || Boolean(contact.primary_phone || contact.alternative_phone),
+            show_working_hours: contact.show_working_hours === true || Boolean(contact.working_hours || contact.office_working_hours),
+          });
         }
       })
       .catch(() => {

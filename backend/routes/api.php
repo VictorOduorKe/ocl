@@ -21,7 +21,6 @@ use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CountyLiaisonController;
 use App\Http\Controllers\Api\FocusAreaController;
 use App\Http\Controllers\Api\HealthController;
-use App\Http\Controllers\Api\MilestoneController;
 use App\Http\Controllers\Api\ModeratorController;
 use App\Http\Controllers\Api\AnalystController;
 use App\Http\Controllers\Api\NewsletterSubscriptionController;
@@ -29,6 +28,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ParticipationController;
 use App\Http\Controllers\Api\ProgrammeController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SeoController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\ThematicAreaController;
 use App\Http\Controllers\Api\TrustController;
@@ -45,7 +45,9 @@ use App\Http\Controllers\Api\Admin\SubscriberAdminController;
 use Illuminate\Support\Facades\Route;
 
 // 1. Health & Diagnostics
-Route::get('/health', [HealthController::class, 'check']);
+Route::get('/health', [HealthController::class, 'check'])
+    ->middleware(['auth:sanctum', 'role:Admin']);
+Route::get('/seo/public', [SeoController::class, 'publicConfig']);
 
 // 1.1 Article 4 Thematic Areas, Focus Areas & Programmes (Public)
 Route::get('/thematic-areas', [ThematicAreaController::class, 'index']);
@@ -167,6 +169,7 @@ Route::get('/participation/stats', [ParticipationController::class, 'stats']);
 Route::get('/participation/audits', [ParticipationController::class, 'audits']);
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/participation/my-petitions', [ParticipationController::class, 'myPetitions']);
     Route::post('/participation/petitions', [ParticipationController::class, 'storePetition']);
     Route::patch('/participation/petitions/{id}', [ParticipationController::class, 'updatePetition']);
     Route::post('/participation/petitions/{id}/sign', [ParticipationController::class, 'signPetition']);
@@ -208,10 +211,6 @@ Route::prefix('analytics')->group(function () {
 // 10. Article 4: Thematic Areas & Programmes
 Route::get('/programmes', [ProgrammeController::class, 'index']);
 Route::get('/programmes/{identifier}', [ProgrammeController::class, 'show']);
-
-// 11. Milestone Roadmap
-Route::get('/milestones', [MilestoneController::class, 'index']);
-Route::get('/milestones/{id}', [MilestoneController::class, 'show']);
 
 // 12. Organisation Details, Social Media, Contact & Email Subscriptions
 Route::get('/organisation/details', [OrganisationController::class, 'getDetails']);
@@ -263,7 +262,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:Admin,Moderator,Analys
     Route::post('/incidents/{reference}/assign', [AdminIncidentController::class, 'assign']);
     Route::post('/incidents/{reference}/unassign', [AdminIncidentController::class, 'unassign']);
     Route::post('/incidents/{reference}/internal-notes', [AdminIncidentController::class, 'addInternalNote']);
-    Route::post('/incidents/{reference}/updates', [AdminIncidentController::class, 'addUpdate']);
+    Route::post('/incidents/{reference}/updates', [AdminIncidentController::class, 'addUpdate'])
+        ->middleware('throttle:30,1');
     Route::post('/incidents/{reference}/referrals', [AdminIncidentController::class, 'createReferral']);
     Route::patch('/incidents/{reference}/referrals/{id}', [AdminIncidentController::class, 'updateReferral']);
     Route::get('/incidents/{reference}/attachments/{attachmentId}', [AdminIncidentController::class, 'downloadAttachment']);
@@ -291,6 +291,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:Admin,Moderator,Analys
 
     // Strictly Admin Role Only
     Route::middleware('role:Admin')->group(function () {
+        Route::post('/milestones', [AdminMilestoneController::class, 'store']);
+
         // Users
         Route::get('/users', [AdminUserManagementController::class, 'index']);
         Route::get('/users/stats', [AdminUserManagementController::class, 'stats']);
@@ -367,6 +369,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:Admin,Moderator,Analys
         Route::put('/organisation/settings', [AdminContactController::class, 'updateSettings']);
         Route::get('/organisation-details', [OrganisationAdminController::class, 'getDetails']);
         Route::put('/organisation-details', [OrganisationAdminController::class, 'updateDetails']);
+
+        // Search and answer engine discoverability settings
+        Route::get('/seo/settings', [SeoController::class, 'adminSettings']);
+        Route::put('/seo/settings', [SeoController::class, 'updateSettings']);
+        Route::put('/seo/pages/{pageKey}', [SeoController::class, 'updatePage']);
 
         // Social Media Accounts Management
         Route::get('/social-media', [AdminContactController::class, 'getSocialAccounts']);

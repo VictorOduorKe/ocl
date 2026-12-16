@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\CivicAlert;
-use App\Models\CivicAlertAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class AlertController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = CivicAlert::with(['author'])
+        $query = CivicAlert::query()
             ->whereIn('status', ['PUBLISHED', 'ACTIVE']);
 
         if ($request->filled('category') || $request->filled('type') || $request->filled('alert_type')) {
@@ -47,7 +47,7 @@ class AlertController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $alerts->items(),
+            'data' => collect($alerts->items())->map(fn (CivicAlert $alert) => $this->publicAlert($alert))->all(),
             'pagination' => [
                 'total' => $alerts->total(),
                 'page' => $alerts->currentPage(),
@@ -59,14 +59,14 @@ class AlertController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $alert = CivicAlert::with(['author', 'verifier'])
+        $alert = CivicAlert::query()
             ->where('id', $id)
             ->whereIn('status', ['PUBLISHED', 'ACTIVE'])
             ->firstOrFail();
 
         return response()->json([
             'success' => true,
-            'data' => $alert,
+            'data' => $this->publicAlert($alert),
         ]);
     }
 
@@ -102,7 +102,7 @@ class AlertController extends Controller
             'author_id' => $request->user()->id,
         ]);
 
-        CivicAlertAudit::create([
+        \App\Models\CivicAlertAudit::create([
             'alert_id' => $alert->id,
             'actor_id' => $request->user()->id,
             'action' => 'SUBMITTED_COMMUNITY',
@@ -114,6 +114,32 @@ class AlertController extends Controller
             'message' => 'Community advisory submitted. It will appear on the feed once verified by moderators.',
             'data' => $alert,
         ], 201);
+    }
+
+    private function publicAlert(CivicAlert $alert): array
+    {
+        $description = (string) $alert->description;
+
+        return [
+            'id' => $alert->id,
+            'title' => $alert->title,
+            'summary' => Str::limit($description, 240),
+            'content' => $description,
+            'category' => $alert->alert_type,
+            'severity' => match ($alert->severity) {
+                'CRITICAL' => 'CRITICAL',
+                'HIGH' => 'WARNING',
+                'MODERATE' => 'ADVISORY',
+                default => 'INFO',
+            },
+            'county' => $alert->county,
+            'ward' => $alert->ward,
+            'scope' => $alert->scope === 'NATIONAL' ? 'National' : 'County',
+            'status' => $alert->status,
+            'sourceAuthority' => null,
+            'verificationStatus' => $alert->verification_status,
+            'createdAt' => ($alert->published_at ?? $alert->created_at)?->toISOString(),
+        ];
     }
 }
 

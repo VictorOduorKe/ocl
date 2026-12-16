@@ -14,8 +14,22 @@ class DashboardController extends Controller
 {
     public function summary(Request $request): JsonResponse
     {
-        $days = (int) $request->input('days', 30);
-        $since = now()->subDays($days);
+        if ($request->has('range')) {
+            $range = $request->validate([
+                'range' => 'required|in:7d,30d,90d,year,all',
+            ])['range'];
+
+            $since = match ($range) {
+                '7d' => now()->subDays(7),
+                '30d' => now()->subDays(30),
+                '90d' => now()->subDays(90),
+                'year' => now()->startOfYear(),
+                'all' => null,
+            };
+        } else {
+            $days = (int) $request->input('days', 30);
+            $since = now()->subDays($days);
+        }
 
         $totalReports = Report::count();
         $activeReports = Report::whereIn('status', ['Submitted', 'Under Review', 'Verified', 'Assigned', 'In Progress'])->count();
@@ -41,7 +55,12 @@ class DashboardController extends Controller
             ->get();
 
         // Trends over time
-        $trends = Report::where('created_at', '>=', $since)
+        $trendQuery = Report::query();
+        if ($since !== null) {
+            $trendQuery->where('created_at', '>=', $since);
+        }
+
+        $trends = $trendQuery
             ->select(DB::raw('DATE(created_at) as date'), DB::raw('count(*) as count'))
             ->groupBy(DB::raw('DATE(created_at)'))
             ->orderBy('date', 'asc')

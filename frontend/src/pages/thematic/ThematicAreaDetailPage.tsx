@@ -20,11 +20,15 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import { api } from '../../services/api';
 import { ThematicArea, FocusArea, Programme } from '../../types';
+import { useSeoPageData } from '../../seo/SeoContext';
+import SeoPageContent from '../../seo/SeoPageContent';
 
 export default function ThematicAreaDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [thematicArea, setThematicArea] = useState<ThematicArea | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: initialArea, setData: setSeoArea } = useSeoPageData<ThematicArea>('thematicArea');
+  const matchingInitialArea = initialArea?.slug === slug ? initialArea : null;
+  const [thematicArea, setThematicArea] = useState<ThematicArea | null>(matchingInitialArea);
+  const [loading, setLoading] = useState(!matchingInitialArea);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +39,7 @@ export default function ThematicAreaDetailPage() {
         const response = await api.getThematicArea(slug);
         if (response.success && response.data) {
           setThematicArea(response.data);
+          setSeoArea(response.data);
         } else {
           setError('Thematic area could not be found.');
         }
@@ -146,6 +151,8 @@ export default function ThematicAreaDetailPage() {
                   </div>
                 </div>
               </div>
+
+              <SeoPageContent pageKey="thematic_area_detail" />
 
               {/* Areas of Focus Section */}
               <section className="space-y-6">

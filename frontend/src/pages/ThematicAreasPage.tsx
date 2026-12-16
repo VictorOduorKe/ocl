@@ -18,14 +18,18 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { thematicApi, programmeApi } from '../services/api';
 import { ThematicArea, FocusArea, Programme } from '../types';
+import { useSeoPageData } from '../seo/SeoContext';
+import SeoPageContent from '../seo/SeoPageContent';
 
 export default function ThematicAreasPage() {
+  const { data: initialAreas } = useSeoPageData<ThematicArea[]>('thematicAreas');
+  const { data: initialProgrammes } = useSeoPageData<Programme[]>('thematicProgrammes');
   const [searchParams, setSearchParams] = useSearchParams();
-  const [thematicAreas, setThematicAreas] = useState<ThematicArea[]>([]);
+  const [thematicAreas, setThematicAreas] = useState<ThematicArea[]>(initialAreas ?? []);
   const [activeSlug, setActiveSlug] = useState<string>('technology-and-society');
   const [selectedFocusAreaId, setSelectedFocusAreaId] = useState<number | null>(null);
-  const [programmes, setProgrammes] = useState<Programme[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [programmes, setProgrammes] = useState<Programme[]>(initialProgrammes ?? []);
+  const [loading, setLoading] = useState(!initialAreas);
   const [programmesLoading, setProgrammesLoading] = useState(false);
 
   // Sync tab with URL search parameter
@@ -147,6 +151,8 @@ export default function ThematicAreasPage() {
           </div>
         </div>
       </div>
+
+      <SeoPageContent pageKey="thematic_areas" />
 
       {/* Main Content Area */}
       <main className="flex-1 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10">

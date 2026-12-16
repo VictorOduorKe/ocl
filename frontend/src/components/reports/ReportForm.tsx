@@ -4,7 +4,7 @@ import { ReportCategory } from '../../types';
 import { KENYAN_COUNTIES } from '../../constants/alertConstants';
 import { AlertCircle, Upload, CheckCircle2 } from 'lucide-react';
 
-export default function ReportForm({ onSuccess }: { onSuccess: (report: any) => void }) {
+export default function ReportForm({ onSuccess }: { onSuccess: (report: { reference: string }) => void }) {
   const [categories, setCategories] = useState<ReportCategory[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -57,7 +57,7 @@ export default function ReportForm({ onSuccess }: { onSuccess: (report: any) => 
       data.append('description', formData.description);
       data.append('categoryId', formData.categoryId);
       data.append('county', formData.county);
-      data.append('subcounty', formData.subcounty);
+      data.append('subCounty', formData.subcounty);
       data.append('ward', formData.ward);
       data.append('locationAddress', formData.locationAddress);
       data.append('severity', formData.severity);
@@ -69,10 +69,10 @@ export default function ReportForm({ onSuccess }: { onSuccess: (report: any) => 
       });
 
       const res = await reportApi.createReport(data);
-      if (res.success) {
-        onSuccess(res.data);
+      if (res.success && res.data?.report?.reference) {
+        onSuccess(res.data.report);
       } else {
-        setErrorMessage(res.message || 'Failed to submit report.');
+        setErrorMessage(res.message || 'The report was submitted, but its tracking reference was not returned.');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Error occurred during submission.');

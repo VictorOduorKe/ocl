@@ -3,20 +3,29 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Report;
+use App\Models\ReportCategory;
 use App\Services\AuditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class OpenCivicMigrationTest extends TestCase
 {
     public function test_health_check_endpoint(): void
     {
-        $response = $this->getJson('/api/health');
+        $this->getJson('/api/health')->assertUnauthorized();
+
+        $admin = User::where('role', 'Admin')->firstOrFail();
+        $response = $this->actingAs($admin, 'sanctum')->getJson('/api/health');
 
         $response->assertStatus(200)
-            ->assertJsonPath('status', 'ok')
-            ->assertJsonPath('database.status', 'connected');
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'ok')
+            ->assertJsonPath('data.checks.database', 'connected')
+            ->assertJsonMissingPath('data.system')
+            ->assertJsonMissingPath('data.checks.database.message');
     }
 
     public function test_user_registration_and_login_flow(): void
@@ -101,6 +110,67 @@ class OpenCivicMigrationTest extends TestCase
             ->assertJsonPath('success', true);
     }
 
+    public function test_admin_dashboard_analytics_match_database_counts(): void
+    {
+        $admin = User::where('role', 'Admin')->firstOrFail();
+        $expectedTotalReports = Report::count();
+        $expectedActiveReports = Report::whereIn('status', [
+            'Submitted',
+            'Under Review',
+            'Verified',
+            'Assigned',
+            'In Progress',
+        ])->count();
+        $expectedResolvedReports = Report::where('status', 'Resolved')->count();
+        $expectedTotalUsers = User::count();
+        $expectedStatusBreakdown = Report::query()
+            ->selectRaw('status, COUNT(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->map(static fn ($count) => (int) $count)
+            ->all();
+        $expectedRoleBreakdown = User::query()
+            ->selectRaw('role, COUNT(*) as count')
+            ->groupBy('role')
+            ->pluck('count', 'role')
+            ->map(static fn ($count) => (int) $count)
+            ->all();
+        $expectedCountyCounts = Report::query()
+            ->selectRaw('county, COUNT(*) as count')
+            ->groupBy('county')
+            ->pluck('count', 'county')
+            ->map(static fn ($count) => (int) $count)
+            ->all();
+        $trendCutoff = now()->subDays(30);
+        $expectedTrendTotal = Report::where('created_at', '>=', $trendCutoff)->count();
+
+        $response = $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/dashboard/summary?days=30')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.stats.totalReports', $expectedTotalReports)
+            ->assertJsonPath('data.stats.activeReports', $expectedActiveReports)
+            ->assertJsonPath('data.stats.resolvedReports', $expectedResolvedReports)
+            ->assertJsonPath('data.stats.totalUsers', $expectedTotalUsers)
+            ->assertJsonPath('data.statusBreakdown', $expectedStatusBreakdown)
+            ->assertJsonPath('data.roleBreakdown', $expectedRoleBreakdown);
+
+        $categoryCounts = collect($response->json('data.categoryBreakdown'));
+        $this->assertSame($expectedTotalReports, (int) $categoryCounts->sum('count'));
+
+        $countyBreakdown = collect($response->json('data.countyBreakdown'));
+        foreach ($countyBreakdown as $county) {
+            $this->assertSame($expectedCountyCounts[$county['county']], (int) $county['count']);
+        }
+
+        $trends = collect($response->json('data.trends'));
+        $this->assertSame($expectedTrendTotal, (int) $trends->sum('count'));
+        $trendCutoffDate = $trendCutoff->toDateString();
+        foreach ($trends as $trend) {
+            $this->assertGreaterThanOrEqual($trendCutoffDate, $trend['date']);
+        }
+    }
+
     public function test_incident_report_lifecycle(): void
     {
         $citizen = User::where('role', 'Citizen')->first();
@@ -124,6 +194,17 @@ class OpenCivicMigrationTest extends TestCase
 
         $reference = $createResponse->json('data.reference');
         $this->assertStringStartsWith('CWK-', $reference);
+        $createResponse->assertJsonPath('data.report.reference', $reference);
+
+        $storedReport = Report::where('reference', $reference)->firstOrFail();
+        $this->assertSame($citizen->id, $storedReport->user_id);
+        $this->assertSame('Submitted', $storedReport->status);
+        $this->assertSame(1, Report::where('reference', $reference)->count());
+        $this->assertDatabaseHas('reports', [
+            'reference' => $reference,
+            'user_id' => $citizen->id,
+            'status' => 'Submitted',
+        ]);
 
         // Fetch citizen reports
         $listResponse = $this->actingAs($citizen, 'sanctum')
@@ -131,6 +212,7 @@ class OpenCivicMigrationTest extends TestCase
 
         $listResponse->assertStatus(200)
             ->assertJsonPath('success', true);
+        $this->assertContains($reference, array_column($listResponse->json('data'), 'reference'));
 
         // Fetch detail dossier
         $detailResponse = $this->actingAs($citizen, 'sanctum')
@@ -139,6 +221,82 @@ class OpenCivicMigrationTest extends TestCase
         $detailResponse->assertStatus(200)
             ->assertJsonPath('data.reference', $reference)
             ->assertJsonPath('data.status', 'Submitted');
+
+        $this->actingAs(User::factory()->create(['role' => 'Citizen']), 'sanctum')
+            ->getJson('/api/reports/my/' . $reference)
+            ->assertNotFound();
+
+        $admin = User::where('role', 'Admin')->firstOrFail();
+        $adminResponse = $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/incidents?search=' . $reference);
+        $adminResponse->assertOk()
+            ->assertJsonPath('data.0.reference', $reference)
+            ->assertJsonPath('data.0.status', 'Submitted');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/incidents/' . $reference)
+            ->assertOk()
+            ->assertJsonPath('data.reference', $reference);
+
+        $moderatorResponse = $this->actingAs(User::where('role', 'Moderator')->firstOrFail(), 'sanctum')
+            ->getJson('/api/moderator/reports?search=' . $reference);
+        $moderatorResponse->assertOk()
+            ->assertJsonPath('data.0.reference', $reference)
+            ->assertJsonPath('data.0.status', 'Submitted');
+
+        $this->actingAs($citizen, 'sanctum')
+            ->getJson('/api/admin/incidents?search=' . $reference)
+            ->assertForbidden();
+        $this->actingAs($citizen, 'sanctum')
+            ->getJson('/api/moderator/reports?search=' . $reference)
+            ->assertForbidden();
+    }
+
+    public function test_citizen_report_summary_and_list_are_scoped_to_the_authenticated_user(): void
+    {
+        $owner = User::factory()->create(['role' => 'Citizen']);
+        $otherUser = User::factory()->create(['role' => 'Citizen']);
+        $category = ReportCategory::query()->firstOrCreate(
+            ['name' => 'Dashboard test category'],
+            ['description' => 'Category for citizen dashboard tests.']
+        );
+
+        foreach ([
+            [$owner, 'Submitted'],
+            [$owner, 'Closed'],
+            [$otherUser, 'In Progress'],
+        ] as [$reportOwner, $status]) {
+            Report::create([
+                'reference' => 'CWK-TEST-' . Str::upper(Str::random(12)),
+                'user_id' => $reportOwner->id,
+                'category_id' => $category->id,
+                'title' => 'Scoped dashboard report',
+                'description' => 'Test report used to verify user-scoped dashboard queries.',
+                'county' => 'Nairobi',
+                'incident_date' => now(),
+                'status' => $status,
+            ]);
+        }
+
+        $this->getJson('/api/reports/my/summary')->assertUnauthorized();
+
+        $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/reports/my/summary')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.total', 2)
+            ->assertJsonPath('data.byStatus.Submitted', 1)
+            ->assertJsonPath('data.byStatus.Closed', 1);
+
+        $reports = $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/reports/my')
+            ->assertOk();
+
+        $this->assertCount(2, $reports->json('data'));
+        $this->assertSame(
+            [$owner->id],
+            array_values(array_unique(array_column($reports->json('data'), 'user_id')))
+        );
     }
 
     public function test_ai_information_verification_engine(): void

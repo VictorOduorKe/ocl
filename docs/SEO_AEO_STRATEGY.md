@@ -2,30 +2,30 @@
 
 ## 1. Purpose and status
 
-This strategy is based on the current React/Vite frontend and Laravel API. It distinguishes what exists now from work required before search indexing. It does not claim that search engines or AI systems will index, quote, or cite OCL.
+This strategy describes the React/Vite frontend, Laravel SEO settings API, and static prerender pipeline. It does not claim that search engines or AI systems will index, quote, or cite OCL.
 
 Status terms:
 
-- **Implemented**: confirmed in the repository.
+- **Implemented**: present in the repository and verified with local checks.
 - **Not implemented**: no corresponding frontend SEO feature or deployment asset was found.
 - **Gate**: a content, privacy, or deployment condition to resolve before indexing.
 - **Recommendation**: future work; this document does not modify application code.
 
 ## 2. Current implementation
 
-- **Rendering — Implemented:** React 18 is mounted with `ReactDOM.createRoot`; routes use `BrowserRouter`. Vite produces a static `dist/index.html` containing an empty `#root` and JavaScript bundle. There is no SSR, SSG, prerendering, hydration, or route-specific HTML generation. See [`frontend/src/main.tsx`](../frontend/src/main.tsx), [`frontend/src/App.tsx`](../frontend/src/App.tsx), and [`frontend/vite.config.ts`](../frontend/vite.config.ts).
-- **Metadata — Partially implemented:** [`frontend/index.html`](../frontend/index.html) sets `lang="en"`, one generic title, one generic description, a keywords meta tag, viewport/charset, and a favicon. Every route receives that same static document. No route-specific title/description updates, canonical tags, robots directives, Open Graph/Twitter metadata, or JSON-LD were found.
-- **Assets — Partially implemented:** the brand logo is bundled and used as a favicon. No social-sharing image, web app manifest, or separate icon set is configured. Some image alternatives are meaningful; several logo images use the generic alt text `"Logo"`.
-- **Crawler files — Not implemented on the frontend:** no `frontend/public/robots.txt` or sitemap exists, and the frontend public directory is currently absent. `backend/public/robots.txt` exists and currently permits all crawlers; it is for the Laravel public root, not a frontend sitemap or an access-control policy.
-- **Route refresh — Deployment-dependent:** the app uses browser history routes. Apache's SPA fallback can make a deep link return the same `index.html`, but that does not make its route-specific content or metadata present in the returned HTML. See the [cPanel guide](./CPANEL_DEPLOYMENT.md).
+- **Rendering — Implemented:** the production frontend build runs `scripts/prerender.mjs` after Vite. It writes static route HTML for approved fixed pages and active thematic areas, programmes, and published alerts. The existing React app hydrates these snapshots and continues to use `BrowserRouter`. If the public API is unavailable, the build logs warnings, uses the documented default metadata, and omits unavailable records; set `SEO_REQUIRE_REMOTE_CONFIG=1` to make missing SEO config fail the build.
+- **Metadata — Implemented:** the build writes route-specific title, description, canonical, robots, Open Graph/Twitter tags, and JSON-LD into generated HTML. Client navigation updates these values using the same metadata rules. An unknown/unmatched static route uses a safe noindex shell.
+- **Admin-managed metadata — Implemented:** global and fixed-page metadata/content settings are stored in Laravel and are editable at `/admin/seo`. The public configuration endpoint exposes only the intended SEO settings and page metadata. Insights is forced non-indexable, and arbitrary page keys cannot be added to the sitemap allowlist.
+- **Crawler files — Implemented:** the frontend build generates `dist/robots.txt` and a canonical-only `dist/sitemap.xml`. The API returns `X-Robots-Tag: noindex, nofollow, noarchive`; this is an indexing directive, not access control.
+- **Route refresh — Deployment-dependent:** generated public routes are served from their static directories, while known client-only routes use the SPA shell. Apache returns 404 for missing thematic-area, programme, and alert detail routes. The host must preserve the included `.htaccess` rules; verify them after deployment.
 - **Public fact-check pages — Not implemented:** `/verify` is a verification tool, while verification history/details call API routes protected by `auth:sanctum`. There is no public, published fact-check report route suitable for `ClaimReview`.
 - **API documentation — Not implemented:** the API returns JSON and has public read routes, but routes are not versioned under `/api/v1` and no public OpenAPI/Swagger documentation endpoint was found.
 
-The current static shell is not sufficient to satisfy route-specific SEO, social preview, and non-JavaScript crawler requirements. Google may render JavaScript, but that is not a substitute for crawlable initial HTML across search engines, social preview crawlers, and AI retrieval systems.
+The generic `dist/index.html` is a safe noindex fallback. Approved public URLs receive route-specific HTML during the production build; crawlers must be able to fetch those generated files directly from the deployed frontend host.
 
 ## 3. Public page inventory and index policy
 
-The following inventory distinguishes frontend routes from API endpoints. “Current H1” is the visible React heading, not a title tag. Current pages still share the generic title and description from `index.html`; the proposed titles/descriptions below are recommendations, not implemented metadata.
+The following inventory distinguishes frontend routes from API endpoints. “Current H1” is the visible React heading, not a title tag. Titles, descriptions, canonicals, robots directives, social metadata, and JSON-LD are generated from saved Admin settings or documented defaults.
 
 | Frontend route | Current primary H1/content | Current public data/access | Indexing and canonical recommendation |
 |---|---|---|---|
@@ -42,9 +42,9 @@ The following inventory distinguishes frontend routes from API endpoints. “Cur
 | `/participate/legislative` | “Citizen Legislative Memoranda” | Public list/detail APIs do not enforce an approved/publication status by default. The feedback endpoint returns approved feedback to anonymous requests. | **Gate:** do not index records until publication status and response fields are enforced server-side. Do not index individual feedback or filtered/search variants. |
 | `/sources` | “Canonical Sources & Provenance Registry” | Public API lists active sources; there is no corresponding public source-detail HTML route. | **Index candidate** as a curated source directory after content review. Canonical to `/sources`; do not treat raw API detail responses as pages. |
 | `/insights` | “Civic Insights & Spatial Intelligence” | Public analytics endpoints aggregate report counts/trends and other civic metrics. | Index only if the page provides stable context, definitions, methodology, and privacy-reviewed aggregate values. Do not index raw analytics APIs or arbitrary date/filter URLs. |
-| `/roadmap` | “Civic Technology Delivery Roadmap” | Public milestone API returns all milestones, without a public-status filter. | **Gate:** confirm all returned milestones are meant for public release. Index a curated overview only; avoid exposing or indexing internal roadmap records. |
+| `/roadmap` | No public route; administrator roadmap remains at `/admin/roadmap`. | Roadmap management is behind the administrator route and API authorization. | Do not expose or index a public roadmap route. |
 | `/contact` | “Get in Touch with Open Civic AI Lab” | Public contact details/social links plus an enquiry form. | **Index candidate.** Use `ContactPage`/`WebPage` metadata and canonical URL. Include only contact details that have been verified for publication. |
-| `/health` | “System Health & SLA Status” | Displays operational health data. | **Noindex.** This is a diagnostic/status screen, not public editorial content. |
+| `/health` | Redirects to the protected `/admin/system-health` route. | Health information is available only through administrator-protected pages and APIs. | **Noindex; never sitemap.** The redirect does not grant access. |
 | `/verify` | Verification tool UI | Verification submission API requires authentication. | **Noindex** as a user tool, unless a separate public explainer page is created. |
 | `/verify/history`, `/verify/:id` | Verification history/detail UI | History and detail API routes require authentication. | **Noindex.** There is no public fact-check article here; do not publish `ClaimReview` for these records. |
 | `/login`, `/register`, `/auth-success` | Authentication/callback UI | Login and registration are public actions; callback is an application flow. | **Noindex**; never include in the sitemap. |
@@ -58,7 +58,7 @@ No password-reset frontend route was found; if one is added, keep it out of the 
 
 ### Public API inventory (not an HTML sitemap)
 
-`backend/routes/api.php` exposes unauthenticated GET routes for health; thematic areas/focus areas/programmes; organisation/contact/social links; subscription categories and token-based subscription actions; report categories; published/active alerts; trust sources and verification dossiers; participation petitions, hearings, legislative items, feedback, signatures, statistics and audits; analytics; and milestones. These are JSON resources, not indexable web pages. Some are used by the React routes above; others are utility or operational endpoints.
+`backend/routes/api.php` exposes unauthenticated GET routes for thematic areas/focus areas/programmes; organisation/contact/social links; subscription categories and token-based subscription actions; report categories; published/active alerts; trust sources and verification dossiers; participation petitions, hearings, legislative items, feedback, signatures, statistics and audits; and public analytics. These are JSON resources, not indexable web pages. Health and milestone-management endpoints are protected by existing administrator authorization.
 
 The API also exposes unauthenticated POST endpoints for registration/login, contact submissions/enquiries, and subscription workflows. They are actions, not sitemap entries. Petition creation/signing and legislative feedback submission are authenticated. Report lists/details, verification history/details, notifications, and workspace APIs are protected by authentication; administrative APIs add role middleware. Confirm actual response authorization whenever routes change.
 
@@ -72,12 +72,11 @@ Do not equate “route is GET/public” with “record is safe to index.”
 4. Public analytics aggregate report data. Review small-cell and sensitive geographic disclosures before making the figures more discoverable.
 5. The public trust verification dossier includes verification records, references, and audit relations. Confirm every returned field is intended for anonymous publication.
 
-These are application/API publication gates, not problems a sitemap, `noindex`, or robots file can fix. They are documented here for follow-up; this SEO documentation task does not change application code.
+These are application/API publication gates, not problems a sitemap, `noindex`, or robots file can fix. Petition, hearing, legislative, and other unapproved records remain excluded from prerendering and the sitemap. Public alert endpoints serialize approved tracking fields and omit author/verifier identities and internal relations. Continue to review these gates before adding further public record families.
 
 ## 4. Metadata and social sharing requirements
 
-Implement metadata in the server-rendered or prerendered HTML for each indexable route. Client-only changes to `document.title` would improve browser tabs but are not enough for social preview crawlers or reliable non-JavaScript retrieval.
-Keep the document head synchronized during client-side navigation as well, but ensure the first server response already contains the correct route metadata.
+The prerender pipeline generates metadata and structured data for each approved route, and the client `SeoManager` keeps the document head synchronized during client-side navigation. Metadata is persisted through the Admin-only SEO settings API. Fixed page defaults and the default social image are used when no saved values exist.
 
 For each indexable page, provide:
 
@@ -86,7 +85,7 @@ For each indexable page, provide:
 - One absolute HTTPS canonical URL that matches the public URL and preferred domain.
 - An appropriate `index,follow` or `noindex,follow` directive. Do not mark tokenized or private pages indexable.
 - Open Graph title, description, URL, image, and image alt text; equivalent `twitter:card`, title, description, image, and image alt metadata.
-- A meaningful, absolute social image for pages where an image is appropriate. No share image is currently configured. Use an approved OCL image and do not invent evidence or imply endorsements.
+- A meaningful, absolute social image for pages where an image is appropriate. The default preview image is copied from the bundled OCL logo; Admins can set a site-relative or public HTTPS image URL. Review the crop and branding on social platforms before deployment.
 - A visible, page-specific H1 matching the page topic. Keep one primary H1, then use ordered H2/H3 headings.
 - Descriptive internal anchor text, meaningful image alternatives, and links to original public sources.
 
@@ -103,31 +102,28 @@ Recommended title/description patterns:
 
 Canonical URLs should use the selected frontend hostname, HTTPS, a stable path/slug, and no tracking or filter parameters. Treat legacy aliases as redirects to the canonical route. For pagination, expose crawlable links; do not generate sitemap entries for arbitrary search/filter combinations. Give query-filtered views a deliberate canonical/noindex policy rather than copying the listing metadata to every URL.
 
-The document language is currently English (`lang="en"`). Add `hreflang` only if real localized pages are maintained. The bundled logo is used as the favicon; add correctly sized app/touch icons and a manifest only if the product needs them. Audit image alternatives: `"Logo"` is too generic when the image conveys the OCL/CivicWatch identity; decorative images should have empty alt text.
+The document language defaults to English (`lang="en"`) and is configurable. Add `hreflang` only if real localized pages are maintained. The bundled logo is used as the favicon/social preview; add correctly sized app/touch icons and a manifest only if the product needs them. Audit image alternatives: `"Logo"` is too generic when the image conveys the OCL/CivicWatch identity; decorative images should have empty alt text.
 
 ## 5. Rendering strategy for cPanel
 
-### Current limitation
+### Implemented build-time prerender
 
-The existing production build is a client-rendered Vite bundle. Its `index.html` contains the global title/description and an empty root node; route content is fetched/rendered after JavaScript runs. Apache rewrite fallback (documented in the cPanel guide) solves direct URL refresh, not server rendering or per-route metadata.
+The Vite build runs `frontend/scripts/prerender.mjs` using Vite's SSR loader to render the existing React route components. It fetches the public SEO configuration and only the active/public thematic areas, programmes, sources, and alerts. Detail routes are emitted only after the corresponding public detail API confirms the record remains active/published. The script writes individual route `index.html` files, copies the configured social image, and generates the sitemap and robots file.
 
-### Recommended approach
+The static output must be rebuilt and redeployed after Admin metadata changes or publication changes so crawlers receive current HTML. API failures are reported in the build output; dynamic records that cannot be verified are omitted. By default, unavailable global SEO config uses explicit built-in defaults with a warning; production CI/deployment can set `SEO_REQUIRE_REMOTE_CONFIG=1` to fail instead.
 
-1. **Short term: static prerender selected public routes.** Keep the existing React/Vite architecture and static hosting. Add a build-time prerender step for approved fixed routes and eligible published detail records. It should produce route-specific HTML with visible content, title, description, canonical, robots metadata, social tags, and JSON-LD. Static HTML and assets are compatible with ordinary cPanel Apache hosting.
-2. **Generate from approved data only.** Use public API data only after the publication/privacy gates above are fixed. For status-changing content, regenerate on publish/update or on a documented scheduled build. Keep content that cannot be reliably regenerated out of the index and sitemap.
-3. **Preserve the SPA for interactions.** The prerendered route can hydrate into the existing React app for filters, forms, and authenticated actions. Direct requests must serve the generated route HTML before the generic SPA fallback.
-4. **Do not assume cPanel can run SSR.** A persistent Node server, SSR process, or custom request-time rendering is not part of this deployment. Use SSR only if the host explicitly supports and the team operates it. Reconsider it if dynamic content requires request-time HTML and a reliable static regeneration pipeline is impractical.
+The prerendered route hydrates into the existing React application for filters and interactions. No persistent Node server is required. Apache serves generated public route directories before applying the fallback and returns 404 for missing dynamic detail routes. Unknown routes outside the known SPA route patterns return 404 under the included frontend `.htaccess`.
 
-Important public content must exist in the returned HTML, not only after a click, login, or API call. Googlebot's JavaScript rendering is not an adequate guarantee for every crawler. If route-specific prerendering is not implemented, limit indexing claims to the static HTML pages that actually contain the relevant content.
+Important public content must exist in the returned HTML, not only after a click, login, or API call. Googlebot's JavaScript rendering is not an adequate guarantee for every crawler. Keep routes out of the sitemap if their build-time data or metadata is unavailable.
 
-The current React catch-all route redirects unknown paths to `/`, while Apache's SPA fallback returns the same shell with HTTP 200 for missing paths. That can look like a soft 404. A prerender/deployment implementation should return a real 404 for unknown or unpublished detail URLs; do not generate sitemap entries for missing records.
+The React catch-all route redirects unknown paths to `/`. The included Apache rules serve generated files first, route known client-only paths to the SPA, and return 404 for other paths including missing thematic/programme/alert details. Vite preview does not execute Apache rules; verify the deployed behavior on cPanel.
 
 ## 6. Structured data (Schema.org)
 
-No JSON-LD was found. Add valid JSON-LD to the same prerendered HTML whose visible content it describes:
+The prerenderer emits JSON-LD alongside the visible content:
 
-- **Homepage:** `Organization` and `WebSite`, using verified public organisation name, logo, canonical URL, and contact/social profiles. Source values from current approved organisation settings; do not copy seed/demo contact data without verification.
-- **General public pages:** `WebPage`; add `ContactPage` to `/contact` and `BreadcrumbList` to hierarchical detail pages where breadcrumbs are visible.
+- **Homepage:** `Organization` and `WebSite`, using the public SEO settings, canonical URL, and configured social image.
+- **General public pages:** `WebPage`; `ContactPage` on `/contact`; `BreadcrumbList` on hierarchical detail pages; `FAQPage` only when FAQ content is configured and visible.
 - **Thematic areas/programmes:** use `WebPage`/`CollectionPage` or another type only when the content genuinely satisfies its definition. Do not mark every programme as an `Article`.
 - **Alerts and public participation records:** use a suitable `WebPage` or `Report` only when the published record merits it and its dates, author, and visible content are accurate. `NewsArticle` is only for genuine editorial news articles, not every alert or civic record.
 - **Claim review:** not currently applicable because there is no public verification-report page. If a reviewed claim is later published, use `ClaimReview` only when the record contains the claim, originator where known, reviewer organisation, review date, rating with a documented scale, evidence/explanation, and canonical review URL. Derive fields from the actual public record; omit unknown values rather than inventing them.
@@ -138,13 +134,13 @@ Validate JSON-LD with Google's Rich Results Test when the type is eligible for a
 
 ### Current state
 
-- There is no frontend sitemap or frontend `robots.txt`.
+- The frontend build generates a sitemap and `robots.txt` in `dist/`.
 - `backend/public/robots.txt` currently contains `User-agent: *` and an empty `Disallow`, which allows crawling of the Laravel public root. If the API domain uses that document root, it is the API host's robots file, not the frontend's.
 - The frontend and Laravel API use separate document roots/domains in the cPanel example. Keep the frontend sitemap limited to canonical HTML pages; never list API URLs.
 
-### Recommended production setup
+### Production behavior
 
-- Add a frontend `robots.txt` to `frontend/public/` so Vite copies it to `dist/robots.txt`. Point it to the frontend sitemap:
+- `robots.txt` is generated during prerender and points to the canonical frontend sitemap when sitemap generation is enabled:
 
   ```text
   User-agent: *
@@ -153,8 +149,8 @@ Validate JSON-LD with Google's Rich Results Test when the type is eligible for a
   ```
 
 - If crawl-budget controls are needed, add `Disallow` rules for workspace and tokenized route families only as supplementary crawl preferences (for example `/admin/`, `/moderator/`, `/analyst/`, `/county-liaison/`, `/dashboard`, `/profile`, `/reports/`, `/notifications`, `/settings/`, `/subscriptions/manage/`, and `/subscriptions/verify/`). Do not treat these rules as a privacy control. Crawlers blocked by `robots.txt` cannot read a page's `noindex`; if an unwanted URL is already indexed, allow crawling long enough to process a `noindex` or use the search engine's removal workflow before disallowing it.
-- Generate `sitemap.xml` (or an index only if the sitemap becomes large) during the production build/deploy. Include only absolute canonical HTTPS HTML URLs that are publicly accessible, approved for publication, and intended to be indexed.
-- Include fixed pages only after they have route-specific crawlable HTML. Include dynamic thematic/programme/alert/petition records only after server-side publication filtering, privacy review, and a stable public URL exist.
+- `sitemap.xml` is generated during the production build. It contains only absolute canonical URLs for pages marked indexable and included in the sitemap. Petition, hearing, legislative, report, health-check, admin, auth, and tokenized pages are excluded.
+- Dynamic thematic/programme/alert routes are emitted only from active/public API records. Build-time output is a snapshot and must be regenerated when those records or metadata change.
 - Use `lastmod` only from a reliable content modification timestamp. Do not use the build date as a substitute for the record's update date.
 - Exclude `/health`, auth/callback routes, tokenized subscription routes, workspace/private routes, internal API paths, user reports, verification history, search/filter result variants, and aliases. Do not include noncanonical or unpublished records.
 - `robots.txt` is a crawl preference, not access control. For pages that must not appear in results, serve `noindex` in HTML or an `X-Robots-Tag` response header and allow crawlers to fetch that directive where deindexing depends on it. Do not rely on `Disallow` to remove an already indexed URL. Keep authentication/authorization on all private APIs and files.
@@ -185,7 +181,7 @@ Current unauthenticated GET APIs provide JSON for some public civic content, but
 - Define a stable, read-only contract for **published** records only, with stable public IDs/slugs, explicit publication state, timestamps, source references, pagination, and consistent response/error formats.
 - Publish accessible API documentation (for example OpenAPI) and document rate limits, licensing, attribution, update cadence, and data/privacy boundaries.
 - Do not expose private reports, subscription tokens, personal signatures, moderation notes, unpublished records, or internal audit data.
-- Keep API versioning separate from browser page URLs. Adding an API is a future enhancement; this documentation task does not add endpoints.
+- Keep API versioning separate from browser page URLs. The public SEO configuration endpoint is for frontend metadata only, not a general civic-content API. A stable versioned public content API remains a future enhancement.
 
 `llms.txt` is not present. It may be added later as a small optional directory linking only to canonical, public, human-readable pages. It is not a standard access-control mechanism and does not replace HTML, metadata, structured data, robots.txt, or a sitemap. Do not promise that AI systems will ingest or cite its contents.
 
@@ -202,7 +198,7 @@ Current unauthenticated GET APIs provide JSON for some public civic content, but
 
 No production Core Web Vitals, PageSpeed, Lighthouse, or CrUX measurements are present in the repository. Do not claim that thresholds have been met.
 
-An existing `frontend/dist` snapshot contains a single JavaScript asset of about 1.52 MB uncompressed, a CSS asset of about 84 KB, and a logo JPEG of about 103 KB; transfer compression and whether this build exactly matches a future release are not established. The route table statically imports many page components. Measure the actual production build, then consider route-level code splitting/lazy loading and reducing unused chart or page code if the data supports it.
+The verified build for this change contains a JavaScript asset of about 1.57 MB uncompressed, CSS of about 85 KB, and a logo JPEG of about 103 KB; transfer compression and field performance are not established. The route table statically imports many page components. Consider route-level code splitting/lazy loading and reducing unused chart or page code after measuring production behavior.
 
 Recommended cPanel-compatible work:
 
@@ -218,10 +214,11 @@ Use Google PageSpeed Insights on representative public URLs and repeat after maj
 
 ### Build/deployment
 
-- [ ] Resolve the publication/privacy gates in section 3 before exposing dynamic records to crawlers.
+- [ ] Resolve the remaining publication/privacy gates in section 3 before adding new dynamic record families to crawler output.
 - [ ] Choose the canonical frontend hostname and HTTPS policy; redirect aliases and alternate host/protocol variants.
-- [ ] Implement route-specific prerendered HTML for the pages being indexed, or keep those routes out of the sitemap until implemented.
-- [ ] Generate frontend `robots.txt` and `sitemap.xml` in the build output; do not copy the backend API's robots file over the frontend one.
+- [x] Generate route-specific prerendered HTML for approved public pages and active/published detail records.
+- [x] Generate frontend `robots.txt` and canonical-only `sitemap.xml` in the build output; do not copy the backend API's robots file over the frontend one.
+- [ ] Rebuild and redeploy after page metadata or public record publication changes.
 - [ ] Verify `dist` contains the expected HTML, metadata, images, robots, and sitemap files before upload.
 - [ ] Configure production cache/compression headers without caching tokenized or personalized pages.
 - [ ] Keep Search Console/Bing verification secrets out of the repository and browser bundle.
@@ -229,7 +226,7 @@ Use Google PageSpeed Insights on representative public URLs and repeat after maj
 ### URL and content checks
 
 - [ ] Homepage and every intended public URL return HTTP 200 over HTTPS and show useful content in fetched HTML without requiring login or a user interaction.
-- [ ] Unknown and unpublished detail URLs return a real 404, not the generic SPA shell with HTTP 200.
+- [ ] Verify on the deployed Apache host that missing dynamic detail URLs return a real 404, not the generic SPA shell with HTTP 200.
 - [ ] Every indexable route has a unique title, useful description, one appropriate H1, an absolute self-canonical, and correct robots directive.
 - [ ] Dynamic records generate metadata from the same approved visible content and publication state shown on the page.
 - [ ] Direct refresh of each route works; client-side aliases resolve to the canonical route without becoming duplicate sitemap entries.

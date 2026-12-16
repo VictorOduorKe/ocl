@@ -9,9 +9,12 @@ import AdminRoute from './components/AdminRoute';
 import ModeratorRoute from './components/ModeratorRoute';
 import AnalystRoute from './components/AnalystRoute';
 import CountyLiaisonRoute from './components/CountyLiaisonRoute';
+import SeoManager from './seo/SeoManager';
+import { SeoProvider } from './seo/SeoContext';
 
 // Layouts
 import PublicLayout from './layouts/PublicLayout';
+import CitizenLayout from './layouts/CitizenLayout';
 import AdminLayout from './layouts/AdminLayout';
 import ModeratorLayout from './layouts/ModeratorLayout';
 import AnalystLayout from './layouts/AnalystLayout';
@@ -21,11 +24,11 @@ import CountyLiaisonLayout from './layouts/CountyLiaisonLayout';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import HealthStatusPage from './pages/HealthStatusPage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
 import NewReportPage from './pages/NewReportPage';
 import MyReportsPage from './pages/MyReportsPage';
+import MyPetitionsPage from './pages/MyPetitionsPage';
 import ReportDetailPage from './pages/ReportDetailPage';
 import NotificationsPage from './pages/NotificationsPage';
 import NotificationSettingsPage from './pages/NotificationSettingsPage';
@@ -34,7 +37,7 @@ import VerificationHistoryPage from './pages/verification/VerificationHistoryPag
 import VerificationDetailPage from './pages/verification/VerificationDetailPage';
 import AlertsFeedPage from './pages/alerts/AlertsFeedPage';
 import AlertDetailPage from './pages/alerts/AlertDetailPage';
-import RoadmapPage from './pages/roadmap/RoadmapPage';
+import AdminRoadmapPage from './pages/admin/AdminRoadmapPage';
 import InsightsPage from './pages/InsightsPage';
 import SourcesPage from './pages/SourcesPage';
 import PetitionsPage from './pages/PetitionsPage';
@@ -56,6 +59,7 @@ import ProgrammeDetailPage from './pages/programmes/ProgrammeDetailPage';
 
 // Admin Workspace Pages
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import AdminHealthStatusPage from './pages/admin/AdminHealthStatusPage';
 import AdminThematicAreasPage from './pages/admin/AdminThematicAreasPage';
 import AdminProgrammesPage from './pages/admin/AdminProgrammesPage';
 import AdminOrganisationSettingsPage from './pages/admin/AdminOrganisationSettingsPage';
@@ -74,6 +78,7 @@ import IncidentDetailPage from './pages/admin/IncidentDetailPage';
 import AdminAlertsPage from './pages/admin/AdminAlertsPage';
 import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage';
 import AdminParticipationPage from './pages/admin/AdminParticipationPage';
+import AdminSeoSettingsPage from './pages/admin/AdminSeoSettingsPage';
 
 // Moderator Workspace Pages
 import ModeratorDashboardPage from './pages/moderator/ModeratorDashboardPage';
@@ -98,12 +103,9 @@ import CountyLiaisonPetitionsPage from './pages/county/CountyLiaisonPetitionsPag
 import CountyLiaisonHearingsPage from './pages/county/CountyLiaisonHearingsPage';
 import CountyLiaisonActivitiesPage from './pages/county/CountyLiaisonActivitiesPage';
 
-export default function App() {
+export function AppRoutes() {
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <AuthProvider>
-        <NotificationProvider>
-          <Routes>
+    <Routes>
             {/* Standalone Focused Auth / Callback Routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -112,8 +114,7 @@ export default function App() {
             {/* Public & Citizen Portal Routes with Shared Header & Footer Layout */}
             <Route element={<PublicLayout />}>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/health" element={<HealthStatusPage />} />
-              <Route path="/roadmap" element={<RoadmapPage />} />
+              <Route path="/health" element={<Navigate to="/admin/system-health" replace />} />
               <Route path="/insights" element={<InsightsPage />} />
               <Route path="/sources" element={<SourcesPage />} />
 
@@ -153,12 +154,16 @@ export default function App() {
               <Route path="/programmes" element={<ProgrammesPage />} />
               <Route path="/programmes/:slug" element={<ProgrammeDetailPage />} />
 
-              {/* Citizen Protected Routes */}
+            </Route>
+
+            {/* Authenticated citizen workspace */}
+            <Route element={<CitizenLayout />}>
               <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/reports/new" element={<ProtectedRoute><NewReportPage /></ProtectedRoute>} />
               <Route path="/reports/my" element={<ProtectedRoute><MyReportsPage /></ProtectedRoute>} />
-              <Route path="/reports/:id" element={<ProtectedRoute><ReportDetailPage /></ProtectedRoute>} />
+              <Route path="/reports/:reference" element={<ProtectedRoute><ReportDetailPage /></ProtectedRoute>} />
+              <Route path="/my-petitions" element={<ProtectedRoute><MyPetitionsPage /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
               <Route path="/settings/notifications" element={<ProtectedRoute><NotificationSettingsPage /></ProtectedRoute>} />
             </Route>
@@ -167,6 +172,8 @@ export default function App() {
             <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
               <Route index element={<AdminDashboardPage />} />
               <Route path="dashboard" element={<AdminDashboardPage />} />
+              <Route path="system-health" element={<AdminHealthStatusPage />} />
+              <Route path="roadmap" element={<AdminRoadmapPage />} />
               <Route path="thematic-areas" element={<AdminThematicAreasPage />} />
               <Route path="programmes" element={<AdminProgrammesPage />} />
               <Route path="organisation" element={<AdminOrganisationSettingsPage />} />
@@ -174,13 +181,14 @@ export default function App() {
               <Route path="enquiries" element={<AdminContactEnquiriesPage />} />
               <Route path="subscribers" element={<AdminSubscribersPage />} />
               <Route path="incidents" element={<IncidentListPage />} />
-              <Route path="incidents/:id" element={<IncidentDetailPage />} />
+              <Route path="incidents/:reference" element={<IncidentDetailPage />} />
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="roles" element={<AdminRolesPage />} />
               <Route path="alerts" element={<AdminAlertsPage />} />
               <Route path="verification" element={<AdminVerificationPage />} />
               <Route path="analytics" element={<AdminAnalyticsPage />} />
               <Route path="participation" element={<AdminParticipationPage />} />
+              <Route path="seo" element={<AdminSeoSettingsPage />} />
               <Route path="audit" element={<AdminAuditPage />} />
               <Route path="security" element={<AdminSecurityMonitoringPage />} />
               <Route path="security-monitoring" element={<AdminSecurityMonitoringPage />} />
@@ -200,7 +208,7 @@ export default function App() {
               <Route index element={<ModeratorDashboardPage />} />
               <Route path="queue" element={<ModeratorQueuePage />} />
               <Route path="reports" element={<ModeratorReportsPage />} />
-              <Route path="reports/:id" element={<IncidentDetailPage />} />
+              <Route path="reports/:reference" element={<IncidentDetailPage />} />
               <Route path="petitions" element={<ModeratorPetitionsPage />} />
               <Route path="legislative" element={<ModeratorLegislativePage />} />
               <Route path="sensitive-cases" element={<ModeratorSensitiveCasesPage />} />
@@ -230,7 +238,19 @@ export default function App() {
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <AuthProvider>
+        <NotificationProvider>
+          <SeoProvider>
+            <SeoManager />
+            <AppRoutes />
+          </SeoProvider>
         </NotificationProvider>
       </AuthProvider>
     </BrowserRouter>

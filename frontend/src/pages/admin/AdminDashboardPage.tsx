@@ -63,9 +63,27 @@ export default function AdminDashboardPage() {
       setError(null);
       try {
         const result = await adminApi.getDashboardSummary({ range });
-        const raw = result?.data || result || {};
+        const raw = result?.data;
+        const stats = raw?.stats;
+        const statusBreakdown = raw?.statusBreakdown;
+        const roleBreakdown = raw?.roleBreakdown;
+        const isRecord = (value: any) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-        let statusObj = raw.reports_by_status || {};
+        if (
+          !result?.success ||
+          !stats ||
+          !Number.isFinite(stats.totalReports) ||
+          !Number.isFinite(stats.totalUsers) ||
+          !(Array.isArray(statusBreakdown) || isRecord(statusBreakdown)) ||
+          !isRecord(roleBreakdown) ||
+          !Array.isArray(raw.categoryBreakdown) ||
+          !Array.isArray(raw.countyBreakdown) ||
+          !Array.isArray(raw.trends)
+        ) {
+          throw new Error('The dashboard API returned an invalid response.');
+        }
+
+        let statusObj = statusBreakdown;
         if (Array.isArray(statusObj)) {
           const mapped: Record<string, any> = {};
           statusObj.forEach((item: any) => {
@@ -75,18 +93,18 @@ export default function AdminDashboardPage() {
         }
 
         const normalized = {
-          total_reports: raw.total_reports ?? raw.summary?.total_reports ?? 0,
-          users: raw.users || {
-            total: raw.summary?.total_users ?? 0,
-            citizens: raw.summary?.citizens_count ?? 0,
-            admins: raw.summary?.admins_count ?? 0,
-            moderators: raw.summary?.moderators_count ?? 0,
-            analysts: raw.summary?.analysts_count ?? 0
+          total_reports: stats.totalReports,
+          users: {
+            total: stats.totalUsers,
+            citizens: Number(roleBreakdown.Citizen || 0),
+            admins: Number(roleBreakdown.Admin || 0),
+            moderators: Number(roleBreakdown.Moderator || 0),
+            analysts: Number(roleBreakdown.Analyst || 0)
           },
           reports_by_status: statusObj,
-          reports_by_category: raw.reports_by_category || [],
-          reports_by_county: raw.reports_by_county || [],
-          reports_over_time: (raw.reports_over_time || []).map((item: any) => ({
+          reports_by_category: raw.categoryBreakdown,
+          reports_by_county: raw.countyBreakdown,
+          reports_over_time: raw.trends.map((item: any) => ({
             ...item,
             date: item.date || item.period
           })),
@@ -142,7 +160,7 @@ export default function AdminDashboardPage() {
           {/* Date Range Selector */}
           <div className="relative">
             <label htmlFor={rangeSelectId} className="sr-only">
-              Date range
+              Report trend period
             </label>
             <div className="flex items-center">
               <Clock className="absolute left-3 w-4 h-4 text-stone-400 pointer-events-none" />
@@ -228,7 +246,7 @@ export default function AdminDashboardPage() {
           <AdminStatCard
             title="Total Incident Reports"
             value={totalReports}
-            subtext={`${RANGE_OPTIONS.find((o) => o.value === range)?.label ?? range}`}
+            subtext="All-time total"
             icon={FileText}
             colorScheme="navy"
           />

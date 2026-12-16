@@ -1,0 +1,9 @@
+DirectoryIndex index.html
+RewriteEngine On
+
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+RewriteRule ^(login|register|auth-success|health|verify(/.*)?|subscriptions/(verify|manage)/.*|participate(/.*)?|petitions(/.*)?|hearings|legislative|citizen(/.*)?|dashboard|profile|reports(/.*)?|my-petitions|notifications|settings/notifications|admin(/.*)?|moderator(/.*)?|analyst(/.*)?|county-liaison(/.*)?)$ spa.html [L]
+RewriteRule ^ - [R=404,L]

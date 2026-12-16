@@ -14,8 +14,6 @@ import {
   Sparkles,
   TrendingUp,
   Database,
-  Milestone,
-  Activity,
   Home,
   Radio,
   ShieldCheck,
@@ -100,20 +98,6 @@ const RESOURCES_ITEMS: SubMenuItem[] = [
     icon: Database,
     match: (p) => p.startsWith('/sources'),
   },
-  {
-    label: 'Milestone Roadmap',
-    to: '/roadmap',
-    description: 'M0–M16 public delivery tracker',
-    icon: Milestone,
-    match: (p) => p.startsWith('/roadmap'),
-  },
-  {
-    label: 'System Health & SLA',
-    to: '/health',
-    description: 'Live platform diagnostics & uptime',
-    icon: Activity,
-    match: (p) => p.startsWith('/health'),
-  },
 ];
 
 const DROPDOWN_GROUPS: DropdownGroupConfig[] = [
@@ -194,10 +178,8 @@ export default function Navbar() {
   const isInitiativesActive =
     pathname.startsWith('/thematic-areas') || pathname.startsWith('/programmes');
   const isResourcesActive =
-    pathname.startsWith('/roadmap') ||
     pathname.startsWith('/insights') ||
-    pathname.startsWith('/sources') ||
-    pathname.startsWith('/health');
+    pathname.startsWith('/sources');
   const isContactActive = pathname.startsWith('/contact');
 
   const activeByKey: Record<DropdownKey, boolean> = {

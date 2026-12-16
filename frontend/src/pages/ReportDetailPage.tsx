@@ -17,11 +17,11 @@ import {
   CheckCircle2,
   Share2
 } from 'lucide-react';
-import CitizenLayout from '../layouts/CitizenLayout';
 import ReportStatusBadge from '../components/reports/ReportStatusBadge';
 import ReportTimeline from '../components/reports/ReportTimeline';
 import ReportAttachmentList from '../components/reports/ReportAttachmentList';
 import { reportApi } from '../services/api';
+import { ReportFeedback } from '../types';
 
 export default function ReportDetailPage() {
   const { reference } = useParams();
@@ -40,8 +40,8 @@ export default function ReportDetailPage() {
         setLoading(true);
         setError(null);
         const res = await reportApi.getMyReportDetail(reference as string);
-        if (res.success && res.report) {
-          setReport(res.report);
+        if (res.success && res.data) {
+          setReport(res.data);
         } else {
           throw new Error(res.message || 'Report not found');
         }
@@ -89,7 +89,7 @@ export default function ReportDetailPage() {
   };
 
   return (
-    <CitizenLayout>
+    <>
       <div className="space-y-6 max-w-6xl mx-auto animate-fadeIn">
         {/* Back Link */}
         <div>
@@ -323,41 +323,47 @@ export default function ReportDetailPage() {
 
               {/* Right Column: Status Progress Timeline & Verification Info */}
               <div className="lg:col-span-5 space-y-6">
-                {/* Section: Official Operational Updates (Milestone 7 Integration) */}
-                {report.citizen_updates && report.citizen_updates.length > 0 && (
-                  <div className="bg-white border border-gold-300 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-md bg-gold-100 text-gold-700 flex items-center justify-center">
-                        <Share2 className="w-3.5 h-3.5 text-gold-600" />
-                      </div>
-                      <div>
-                        <h2 className="text-sm font-bold text-navy-950 uppercase tracking-wider">
-                          Official Case Notices ({report.citizen_updates.length})
-                        </h2>
-                        <p className="text-[11px] text-stone-500">
-                          Direct updates published by the oversight team.
-                        </p>
-                      </div>
+                <div className="bg-white border border-gold-300 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-md bg-gold-100 text-gold-700 flex items-center justify-center">
+                      <Share2 className="w-3.5 h-3.5 text-gold-600" />
                     </div>
+                    <div>
+                      <h2 className="text-sm font-bold text-navy-950 uppercase tracking-wider">
+                        Staff Feedback ({report.updates?.length || 0})
+                      </h2>
+                      <p className="text-[11px] text-stone-500">
+                        Messages from authorized staff. Report status changes are shown separately below.
+                      </p>
+                    </div>
+                  </div>
 
+                  {report.updates?.length ? (
                     <div className="space-y-3">
-                      {report.citizen_updates?.map((update: any) => (
+                      {report.updates.map((update: ReportFeedback) => (
                         <div
                           key={update.id}
                           className="p-3.5 bg-gold-50/30 border border-gold-200/80 rounded-lg text-xs space-y-1.5"
                         >
                           <div className="flex items-center justify-between text-[11px] text-stone-400">
-                            <span className="font-bold text-navy-950">OCL Operational Desk</span>
+                            <span className="font-bold text-navy-950">
+                              {update.author?.full_name || 'OCL Review Team'}
+                              {update.author?.role ? ` · ${update.author.role}` : ''}
+                            </span>
                             <span>{formatDateTime(update.created_at)}</span>
                           </div>
                           <p className="text-stone-800 whitespace-pre-wrap leading-relaxed">
-                            {update.message}
+                            {update.update_text}
                           </p>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <p className="rounded-lg bg-stone-50 p-4 text-xs text-stone-500">
+                      No staff feedback has been added to this report yet.
+                    </p>
+                  )}
+                </div>
 
                 {/* Section: Status Progression Timeline */}
                 <div className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
@@ -396,6 +402,6 @@ export default function ReportDetailPage() {
           </div>
         )}
       </div>
-    </CitizenLayout>
+    </>
   );
 }

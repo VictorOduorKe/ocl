@@ -5,12 +5,16 @@ import { CivicAlert } from '../../types';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import AlertBadge from '../../components/alerts/AlertBadge';
-import { ArrowLeft, MapPin, Calendar, Building, Clock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, ShieldCheck } from 'lucide-react';
+import { useSeoPageData } from '../../seo/SeoContext';
+import SeoPageContent from '../../seo/SeoPageContent';
 
 export default function AlertDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const [alert, setAlert] = useState<CivicAlert | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: initialAlert, setData: setSeoAlert } = useSeoPageData<CivicAlert>('alert');
+  const matchingInitialAlert = String(initialAlert?.id ?? '') === id ? initialAlert : null;
+  const [alert, setAlert] = useState<CivicAlert | null>(matchingInitialAlert);
+  const [loading, setLoading] = useState(!matchingInitialAlert);
 
   useEffect(() => {
     async function loadAlert() {
@@ -19,6 +23,7 @@ export default function AlertDetailPage() {
         const res = await alertApi.getAlertById(id);
         if (res.data) {
           setAlert(res.data);
+          setSeoAlert(res.data);
         }
       } catch (err) {
         console.error('Failed to load alert:', err);
@@ -73,6 +78,7 @@ export default function AlertDetailPage() {
           </div>
 
           <h1 className="text-2xl font-black text-slate-900">{alert.title}</h1>
+          <SeoPageContent pageKey="alert_detail" />
 
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Executive Summary</p>
@@ -94,18 +100,21 @@ export default function AlertDetailPage() {
                 {alert.county || 'National'}
               </span>
             </div>
-            <div>
+            {alert.sourceAuthority && <div>
               <span className="text-slate-400 block mb-0.5">Issuing Authority</span>
               <span className="font-semibold text-slate-800 flex items-center gap-1">
-                <Building className="w-3.5 h-3.5 text-slate-400" />
-                {alert.sourceAuthority || 'Official County Government'}
+                {alert.sourceAuthority}
               </span>
-            </div>
+            </div>}
             <div>
               <span className="text-slate-400 block mb-0.5">Integrity Verification</span>
-              <span className="font-semibold text-emerald-700 flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                Verified Authentic
+              <span className={`font-semibold flex items-center gap-1 ${
+                alert.verificationStatus === 'VERIFIED' ? 'text-emerald-700' : 'text-slate-700'
+              }`}>
+                <ShieldCheck className={`w-3.5 h-3.5 ${
+                  alert.verificationStatus === 'VERIFIED' ? 'text-emerald-600' : 'text-slate-400'
+                }`} />
+                {alert.verificationStatus === 'VERIFIED' ? 'Verified' : 'Publication status not verified'}
               </span>
             </div>
           </div>

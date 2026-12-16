@@ -24,13 +24,8 @@ export default function ComingSoonModal({ isOpen, onClose, feature }: ComingSoon
         </div>
         <div className="py-4 space-y-2">
           <p className="text-xs text-slate-600 leading-relaxed">
-            {feature?.description || 'This capability is staged on the CivicWatch Kenya roadmap.'}
+            {feature?.description || 'This capability is planned for a future release.'}
           </p>
-          {feature?.milestone && (
-            <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded bg-gold-50 text-gold-900 border border-gold-300">
-              {feature.milestone}
-            </span>
-          )}
         </div>
         <div className="pt-3 border-t border-slate-100 text-right">
           <button

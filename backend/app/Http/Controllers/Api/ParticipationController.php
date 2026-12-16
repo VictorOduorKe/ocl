@@ -61,6 +61,48 @@ class ParticipationController extends Controller
         ]);
     }
 
+    public function myPetitions(Request $request): JsonResponse
+    {
+        $limit = min(max((int) $request->input('limit', 10), 1), 50);
+        $participations = PetitionSignature::query()
+            ->where('user_id', $request->user()->id)
+            ->with(['petition:id,title,summary,category,county,status,opening_date,closing_date,quorum_requirement,total_signatures,verified_signatures'])
+            ->orderByDesc('signed_at')
+            ->paginate($limit);
+
+        return response()->json([
+            'success' => true,
+            'data' => $participations->getCollection()->map(function (PetitionSignature $signature) {
+                $petition = $signature->petition;
+
+                return [
+                    'id' => $signature->id,
+                    'petition_id' => $signature->petition_id,
+                    'petition' => [
+                        'id' => $petition->id,
+                        'title' => $petition->title,
+                        'summary' => $petition->summary,
+                        'category' => $petition->category,
+                        'county' => $petition->county,
+                        'status' => $petition->status,
+                        'opening_date' => $petition->opening_date,
+                        'closing_date' => $petition->closing_date,
+                        'quorum_requirement' => $petition->quorum_requirement,
+                        'total_signatures' => $petition->total_signatures,
+                        'verified_signatures' => $petition->verified_signatures,
+                    ],
+                    'signed_at' => $signature->signed_at,
+                ];
+            })->values(),
+            'pagination' => [
+                'total' => $participations->total(),
+                'page' => $participations->currentPage(),
+                'limit' => $participations->perPage(),
+                'totalPages' => $participations->lastPage(),
+            ],
+        ]);
+    }
+
     public function showPetition(Request $request, int $id): JsonResponse
     {
         $petition = Petition::with(['creator', 'moderator'])->findOrFail($id);

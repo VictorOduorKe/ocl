@@ -64,6 +64,18 @@ export interface ReportInternalNote {
   createdAt: string;
 }
 
+export interface ReportFeedback {
+  id: number;
+  report_id: number;
+  author_id: number;
+  update_text: string;
+  created_at: string;
+  author?: {
+    full_name: string;
+    role: string;
+  };
+}
+
 export interface IncidentReport {
   id: number;
   referenceCode: string;
@@ -104,9 +116,10 @@ export interface CivicAlert {
   county?: string;
   ward?: string;
   scope: 'National' | 'County';
-  status: 'DRAFT' | 'PUBLISHED' | 'EXPIRED' | 'ARCHIVED';
+  status: 'DRAFT' | 'PUBLISHED' | 'ACTIVE' | 'EXPIRED' | 'ARCHIVED';
   sourceAuthority?: string;
   verifiedBy?: string;
+  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED';
   expiresAt?: string;
   createdAt: string;
 }
@@ -312,23 +325,30 @@ export interface ParticipationAudit {
   created_at: string;
 }
 
+export type MilestoneStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'NEEDS_VERIFICATION'
+  | 'COMPLETED'
+  | 'REGRESSION_REPORTED';
+
 export interface Milestone {
   id: number;
-  milestoneCode: string;
+  milestone_code: string;
   title: string;
   description: string;
-  quarter: string;
-  plannedYear: number;
-  status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
-  completionPercentage: number;
-  leadAgency: string;
+  status: MilestoneStatus;
+  order_index: number;
+  verification_criteria: string[] | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Notification {
   id: number;
   title: string;
   message: string;
-  type: 'alert' | 'status_update' | 'verification' | 'system';
+  type: string;
   isRead: boolean;
   createdAt: string;
 }

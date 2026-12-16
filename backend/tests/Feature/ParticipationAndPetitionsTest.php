@@ -332,4 +332,68 @@ class ParticipationAndPetitionsTest extends TestCase
             ],
         ]);
     }
+
+    public function test_citizen_can_only_retrieve_their_own_petition_participation(): void
+    {
+        $owner = User::factory()->create(['role' => 'Citizen']);
+        $otherUser = User::factory()->create(['role' => 'Citizen']);
+        $ownPetition = Petition::create([
+            'title' => 'Petition signed by verified citizen ' . time(),
+            'summary' => 'User-scoped petition history test.',
+            'description' => 'Petition record for participation history testing.',
+            'purpose' => 'Test user-scoped participation retrieval.',
+            'category' => 'Governance & Accountability',
+            'county' => 'Nairobi',
+            'target_authority' => 'Nairobi City County',
+            'requested_action' => 'Retain the user-scoped signature.',
+            'opening_date' => now()->toDateString(),
+            'closing_date' => now()->addDays(30)->toDateString(),
+            'quorum_requirement' => 1,
+            'status' => 'PUBLISHED',
+            'created_by' => $this->admin->id,
+        ]);
+        $otherPetition = Petition::create([
+            'title' => 'Petition signed by another citizen ' . time(),
+            'summary' => 'Other user petition history test.',
+            'description' => 'Petition record for ownership verification.',
+            'purpose' => 'Ensure another user signature stays private.',
+            'category' => 'Infrastructure',
+            'county' => 'Nairobi',
+            'target_authority' => 'Nairobi City County',
+            'requested_action' => 'Keep participation records private to their owner.',
+            'opening_date' => now()->toDateString(),
+            'closing_date' => now()->addDays(30)->toDateString(),
+            'quorum_requirement' => 1,
+            'status' => 'PUBLISHED',
+            'created_by' => $this->admin->id,
+        ]);
+
+        PetitionSignature::create([
+            'petition_id' => $ownPetition->id,
+            'user_id' => $owner->id,
+            'county' => 'Nairobi',
+        ]);
+        PetitionSignature::create([
+            'petition_id' => $otherPetition->id,
+            'user_id' => $otherUser->id,
+            'county' => 'Nairobi',
+        ]);
+
+        $this->getJson('/api/participation/my-petitions')
+            ->assertUnauthorized();
+
+        $response = $this->actingAs($owner)
+            ->getJson('/api/participation/my-petitions');
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('pagination.total', 1)
+            ->assertJsonPath('data.0.petition.id', $ownPetition->id)
+            ->assertJsonPath('data.0.petition.title', $ownPetition->title);
+
+        $this->assertSame(
+            [$ownPetition->id],
+            array_column($response->json('data'), 'petition_id')
+        );
+    }
 }

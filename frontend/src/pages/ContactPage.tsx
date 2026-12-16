@@ -18,6 +18,7 @@ import {
   Phone,
   Globe
 } from 'lucide-react';
+import SeoPageContent from '../seo/SeoPageContent';
 
 const CATEGORIES = [
   { value: 'GENERAL', label: 'General Enquiry' },
@@ -122,6 +123,8 @@ export default function ContactPage() {
           </div>
         </div>
       </section>
+
+      <SeoPageContent pageKey="contact" />
 
       {/* Main 2-Column Section */}
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">

@@ -35,7 +35,7 @@ export default function ResponsibleTechSection() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 mb-1">Open Civic Standards</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Built as sovereign Digital Public Goods with standard REST APIs, open database schemas, and transparent roadmap milestones.
+                Built as sovereign Digital Public Goods with standard REST APIs, open database schemas, and transparent public accountability.
               </p>
             </div>
           </div>

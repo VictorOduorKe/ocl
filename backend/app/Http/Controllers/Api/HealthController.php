@@ -5,35 +5,32 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use PDOException;
 
 class HealthController extends Controller
 {
     public function check(): JsonResponse
     {
-        $dbConnected = false;
-        $dbMessage = '';
+        $databaseStatus = 'connected';
 
         try {
             DB::connection()->getPdo();
-            $dbConnected = true;
-            $dbMessage = 'MySQL connection pool verified';
-        } catch (\Exception $e) {
-            $dbMessage = $e->getMessage();
+        } catch (PDOException $exception) {
+            $databaseStatus = 'unavailable';
+            Log::warning('System health check could not establish database connectivity.', [
+                'exception_class' => $exception::class,
+            ]);
         }
 
         return response()->json([
-            'status' => $dbConnected ? 'ok' : 'degraded',
-            'uptime' => 100,
-            'timestamp' => now()->toISOString(),
-            'database' => [
-                'status' => $dbConnected ? 'connected' : 'disconnected',
-                'engine' => 'mysql',
-                'message' => $dbMessage,
-            ],
-            'system' => [
-                'environment' => config('app.env'),
-                'framework' => 'Laravel ' . app()->version(),
-                'php' => PHP_VERSION,
+            'success' => true,
+            'data' => [
+                'status' => $databaseStatus === 'connected' ? 'ok' : 'degraded',
+                'checked_at' => now()->toISOString(),
+                'checks' => [
+                    'database' => $databaseStatus,
+                ],
             ],
         ]);
     }

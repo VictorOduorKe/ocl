@@ -18,7 +18,6 @@ import {
   SlidersHorizontal,
   X
 } from 'lucide-react';
-import CitizenLayout from '../layouts/CitizenLayout';
 import ReportStatusBadge from '../components/reports/ReportStatusBadge';
 import { reportApi } from '../services/api';
 
@@ -76,8 +75,8 @@ export default function MyReportsPage() {
     async function loadCategories() {
       try {
         const res = await reportApi.getCategories();
-        if (res.success && res.categories) {
-          setCategories(res.categories);
+        if (res.success && res.data) {
+          setCategories(res.data);
         }
       } catch (err: any) {
         console.warn('[MyReports] Could not load categories:', err);
@@ -90,8 +89,16 @@ export default function MyReportsPage() {
   const loadSummary = useCallback(async () => {
     try {
       const res = await reportApi.getMySummary();
-      if (res.success && res.summary) {
-        setSummary(res.summary);
+      if (res.success && res.data) {
+        const byStatus = res.data.byStatus || {};
+        setSummary({
+          total: Number(res.data.total || 0),
+          submitted: Number(byStatus.Submitted || 0),
+          underReview: Number(byStatus['Under Review'] || 0),
+          inProgress: ['Verified', 'Assigned', 'In Progress']
+            .reduce((total, reportStatus) => total + Number(byStatus[reportStatus] || 0), 0),
+          resolved: Number(byStatus.Resolved || 0)
+        });
       }
     } catch (err: any) {
       console.warn('[MyReports] Could not load status summary:', err);
@@ -112,13 +119,13 @@ export default function MyReportsPage() {
       };
 
       if (status) params.status = status;
-      if (categoryId) params.category_id = categoryId;
+      if (categoryId) params.category = categoryId;
       if (debouncedSearch) params.search = debouncedSearch;
 
       const res = await reportApi.getMyReports(params);
 
       if (res.success) {
-        setReports(res.reports || []);
+        setReports(res.data || []);
         setPagination(
           res.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 }
         );
@@ -160,7 +167,7 @@ export default function MyReportsPage() {
   };
 
   return (
-    <CitizenLayout>
+    <>
       <div className="space-y-6 sm:space-y-8 animate-fadeIn">
         {/* Page Header */}
         <div className="bg-white border border-stone-200 rounded-xl p-5 sm:p-7 shadow-xs">
@@ -704,6 +711,6 @@ export default function MyReportsPage() {
           </div>
         )}
       </div>
-    </CitizenLayout>
+    </>
   );
 }

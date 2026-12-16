@@ -8,9 +8,31 @@ use App\Models\MilestoneApprovalAudit;
 use App\Models\MilestoneChangeAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class MilestoneController extends Controller
 {
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'milestone_code' => 'required|string|max:32|unique:milestone_roadmap,milestone_code',
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'status' => 'sometimes|string|in:NOT_STARTED,IN_PROGRESS,NEEDS_VERIFICATION,COMPLETED,REGRESSION_REPORTED',
+            'order_index' => 'sometimes|integer|min:0',
+            'verification_criteria' => 'nullable|array',
+            'verification_criteria.*' => 'string',
+        ]);
+
+        $milestone = Milestone::create($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Milestone created.',
+            'data' => $milestone,
+        ], 201);
+    }
+
     public function index(): JsonResponse
     {
         $milestones = Milestone::orderBy('order_index', 'asc')->get();
@@ -93,18 +115,56 @@ class MilestoneController extends Controller
         $milestone = Milestone::findOrFail($id);
 
         $validated = $request->validate([
-            'title' => 'sometimes|string',
-            'description' => 'sometimes|string',
+            'milestone_code' => 'sometimes|required|string|max:32|unique:milestone_roadmap,milestone_code,' . $milestone->id,
+            'title' => 'sometimes|required|string|max:255',
+            'description' => 'sometimes|required|string',
             'status' => 'sometimes|string|in:NOT_STARTED,IN_PROGRESS,NEEDS_VERIFICATION,COMPLETED,REGRESSION_REPORTED',
+            'order_index' => 'sometimes|required|integer|min:0',
+            'verification_criteria' => 'sometimes|nullable|array',
+            'verification_criteria.*' => 'string',
         ]);
 
-        $milestone->update($validated);
+        DB::transaction(function () use ($milestone, $validated, $request) {
+            $oldValues = [];
+            foreach (array_keys($validated) as $field) {
+                $oldValues[$field] = $milestone->getAttribute($field);
+            }
+
+            $milestone->update($validated);
+
+            foreach ($validated as $field => $value) {
+                $oldValue = $this->auditValue($oldValues[$field]);
+                $newValue = $this->auditValue($milestone->getAttribute($field));
+                if ($oldValue === $newValue) {
+                    continue;
+                }
+
+                MilestoneChangeAudit::create([
+                    'milestone_id' => $milestone->id,
+                    'actor_id' => $request->user()->id,
+                    'field_changed' => $field,
+                    'old_value' => $oldValue,
+                    'new_value' => $newValue,
+                ]);
+            }
+        });
+
+        $milestone->refresh();
 
         return response()->json([
             'success' => true,
             'message' => 'Milestone updated.',
             'data' => $milestone,
         ]);
+    }
+
+    private function auditValue(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : (string) $value;
     }
 }
 

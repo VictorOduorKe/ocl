@@ -132,16 +132,6 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/roadmap" className="hover:text-white transition-colors">
-                  16-Milestone Delivery Plan
-                </Link>
-              </li>
-              <li>
-                <Link to="/health" className="hover:text-white transition-colors">
-                  System Health & SLA Status
-                </Link>
-              </li>
-              <li>
                 <Link to="/insights" className="hover:text-white transition-colors">
                   Civic Insights
                 </Link>

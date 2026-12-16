@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { SocialMediaAccount } from '../../types';
 import { contactApi } from '../../services/api';
 import SocialMediaIcon from './SocialMediaIcon';
+import { useSeoPageData } from '../../seo/SeoContext';
 
 interface SocialMediaLinksProps {
   className?: string;
@@ -22,8 +23,9 @@ export default function SocialMediaLinks({
   showLabels = false,
   variant = 'inline'
 }: SocialMediaLinksProps) {
-  const [accounts, setAccounts] = useState<SocialMediaAccount[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: initialAccounts } = useSeoPageData<SocialMediaAccount[]>('socialMedia');
+  const [accounts, setAccounts] = useState<SocialMediaAccount[]>(initialAccounts ?? []);
+  const [loading, setLoading] = useState(!initialAccounts);
 
   useEffect(() => {
     let isMounted = true;
@@ -31,10 +33,28 @@ export default function SocialMediaLinks({
       .getSocialMedia()
       .then((res) => {
         if (isMounted) {
-          if (res?.data && Array.isArray(res.data)) {
-            setAccounts(res.data);
-          } else if (Array.isArray(res)) {
-            setAccounts(res);
+          const rows: unknown = Array.isArray(res?.data) ? res.data : res;
+          if (Array.isArray(rows)) {
+            setAccounts(rows.flatMap((row): SocialMediaAccount[] => {
+              if (!row || typeof row !== 'object') return [];
+              const account = row as Record<string, unknown>;
+              const url = account.account_url ?? account.url;
+              const label = account.platform_label ?? account.label ?? account.platform;
+              if (typeof account.platform !== 'string' || typeof url !== 'string') return [];
+              return [{
+                id: typeof account.id === 'number' ? account.id : 0,
+                platform: account.platform,
+                platform_label: typeof label === 'string' ? label : account.platform,
+                account_url: url,
+                url,
+                label: typeof label === 'string' ? label : account.platform,
+                handle_or_account_name: typeof account.handle_or_account_name === 'string'
+                  ? account.handle_or_account_name
+                  : null,
+                display_order: typeof account.display_order === 'number' ? account.display_order : 0,
+                is_active: account.is_active !== false,
+              }];
+            }));
           }
         }
       })

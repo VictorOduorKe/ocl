@@ -16,20 +16,17 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const saved = localStorage.getItem('civicwatch_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     async function initAuth() {
       try {
+        const savedUser = localStorage.getItem('civicwatch_user');
+        if (savedUser) {
+          setUser(JSON.parse(savedUser));
+        }
         await authApi.getCsrfToken().catch(() => {});
         const response = await authApi.getMe();
         const currentUser = response.user || response.data?.user;

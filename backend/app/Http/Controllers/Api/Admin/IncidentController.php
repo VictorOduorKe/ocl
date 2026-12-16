@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notification;
 use App\Models\Report;
 use App\Models\ReportAssignment;
 use App\Models\ReportAttachment;
@@ -11,6 +12,7 @@ use App\Models\ReportReferral;
 use App\Models\ReportStatusHistory;
 use App\Models\ReportUpdate;
 use App\Models\User;
+use App\Models\UserNotificationPreference;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -213,22 +215,39 @@ class IncidentController extends Controller
     public function addUpdate(Request $request, string $reference): JsonResponse
     {
         $validated = $request->validate([
-            'updateText' => 'required|string',
+            'updateText' => 'required|string|max:5000',
         ]);
 
         $incident = Report::where('reference', $reference)->firstOrFail();
 
-        $update = ReportUpdate::create([
-            'report_id' => $incident->id,
-            'author_id' => $request->user()->id,
-            'update_text' => $validated['updateText'],
-            'created_at' => now(),
-        ]);
+        $update = DB::transaction(function () use ($incident, $request, $validated) {
+            $update = ReportUpdate::create([
+                'report_id' => $incident->id,
+                'author_id' => $request->user()->id,
+                'update_text' => trim($validated['updateText']),
+                'created_at' => now(),
+            ]);
+
+            $preferences = UserNotificationPreference::where('user_id', $incident->user_id)->first();
+            if ($preferences?->in_app_notifications ?? true) {
+                Notification::create([
+                    'user_id' => $incident->user_id,
+                    'type' => 'REPORT_UPDATE',
+                    'title' => 'New feedback on your report',
+                    'message' => 'A staff member added feedback to one of your reports. Sign in to view it.',
+                    'action_url' => '/reports/my',
+                    'dedupe_key' => 'report_update_' . $update->id,
+                    'created_at' => now(),
+                ]);
+            }
+
+            return $update->load('author:id,full_name,role');
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Citizen-facing update published.',
-            'data' => $update->load('author'),
+            'data' => $update,
         ], 201);
     }
 

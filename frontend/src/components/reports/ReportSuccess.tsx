@@ -3,12 +3,12 @@ import { CheckCircle2, ArrowRight, PlusCircle, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface ReportSuccessProps {
-  reportResult: any;
+  reportResult: { reference: string };
   onReset: () => void;
 }
 
 export default function ReportSuccess({ reportResult, onReset }: ReportSuccessProps) {
-  const referenceCode = reportResult?.referenceCode || reportResult?.data?.referenceCode || 'CWK-REPORT';
+  const referenceCode = reportResult.reference;
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 text-center shadow-sm">

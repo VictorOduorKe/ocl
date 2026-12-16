@@ -20,7 +20,9 @@ import {
   Building2,
   Share2,
   Mail,
-  Send
+  Send,
+  Activity,
+  Search
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/logo.jpg';
@@ -43,7 +45,7 @@ export default function AdminSidebar({
       group: 'Overview',
       items: [
         { name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
-        { name: 'Roadmap & Milestones', path: '/roadmap', icon: Milestone },
+        { name: 'Roadmap & Milestones', path: '/admin/roadmap', icon: Milestone },
       ]
     },
     {
@@ -65,6 +67,7 @@ export default function AdminSidebar({
       group: 'Engagement & Comms',
       items: [
         { name: 'Organisation Info', path: '/admin/organisation/settings', icon: Building2 },
+        { name: 'SEO & AEO Settings', path: '/admin/seo', icon: Search },
         { name: 'Social Media', path: '/admin/social-media', icon: Share2 },
         { name: 'Citizen Enquiries', path: '/admin/enquiries', icon: Mail },
         { name: 'Email Subscribers', path: '/admin/subscribers', icon: Send },
@@ -82,6 +85,7 @@ export default function AdminSidebar({
         { name: 'Civic Alerts', path: '/admin/alerts', icon: Radio },
         { name: 'Fact Verification', path: '/admin/verification', icon: ShieldCheck },
         { name: 'Civic Analytics', path: '/admin/analytics', icon: BarChart3 },
+        { name: 'System Health', path: '/admin/system-health', icon: Activity },
         { name: 'Public Petitions', path: '/admin/participation', icon: Vote },
         { name: 'Immutable Audit', path: '/admin/audit', icon: FileSpreadsheet },
         { name: 'Security Monitor', path: '/admin/security', icon: ShieldAlert },

@@ -1,15 +1,12 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
-import { User, Shield, MapPin, Mail, Phone } from 'lucide-react';
+import { Shield, MapPin, Mail, Phone } from 'lucide-react';
 
 export default function ProfilePage() {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <div className="pb-4 border-b border-slate-200">
           <h1 className="text-2xl font-black text-slate-900">Citizen Identity Profile</h1>
           <p className="text-xs text-slate-500 mt-0.5">Your sovereign credentials and contact preferences.</p>
@@ -47,7 +44,6 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
-      </main>
     </div>
   );
 }

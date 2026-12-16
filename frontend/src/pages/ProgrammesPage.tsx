@@ -16,12 +16,16 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { programmeApi, thematicApi } from '../services/api';
 import { Programme, ThematicArea, FocusArea } from '../types';
+import { useSeoPageData } from '../seo/SeoContext';
+import SeoPageContent from '../seo/SeoPageContent';
 
 export default function ProgrammesPage() {
+  const { data: initialProgrammes } = useSeoPageData<Programme[]>('programmes');
+  const { data: initialAreas } = useSeoPageData<ThematicArea[]>('thematicAreas');
   const [searchParams, setSearchParams] = useSearchParams();
-  const [programmes, setProgrammes] = useState<Programme[]>([]);
-  const [thematicAreas, setThematicAreas] = useState<ThematicArea[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [programmes, setProgrammes] = useState<Programme[]>(initialProgrammes ?? []);
+  const [thematicAreas, setThematicAreas] = useState<ThematicArea[]>(initialAreas ?? []);
+  const [loading, setLoading] = useState(!initialProgrammes);
 
   const [thematicAreaFilter, setThematicAreaFilter] = useState(searchParams.get('thematic_area') || '');
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
@@ -116,6 +120,8 @@ export default function ProgrammesPage() {
           </div>
         </div>
       </div>
+
+      <SeoPageContent pageKey="programmes" />
 
       {/* Main Content Area */}
       <main className="flex-1 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10">

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useCallback, useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   FileText,
   Clock,
@@ -7,47 +7,106 @@ import {
   AlertCircle,
   PlusCircle,
   ShieldCheck,
-  Radio,
   MapPin,
-  Vote
+  Vote,
+  Bell
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { reportApi } from '../services/api';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import { notificationApi, participationApi, reportApi } from '../services/api';
 import StatCard from '../components/dashboard/StatCard';
 import QuickActionCard from '../components/dashboard/QuickActionCard';
-import RecentActivity from '../components/dashboard/RecentActivity';
+import RecentActivity, { DashboardActivity } from '../components/dashboard/RecentActivity';
 import CivicInfoCard from '../components/dashboard/CivicInfoCard';
 
+interface DashboardStats {
+  totalReports: number;
+  pendingReports: number;
+  activeReports: number;
+  resolvedReports: number;
+  petitionsSigned: number;
+  unreadNotifications: number;
+}
+
 export default function DashboardPage() {
-  const { user, loading } = useAuth();
-  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
 
-  const [stats, setStats] = useState({
-    submitted: 0,
-    underReview: 0,
-    inProgress: 0,
-    resolved: 0
-  });
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [activities, setActivities] = useState<DashboardActivity[]>([]);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadStats() {
-      try {
-        const res = await reportApi.getMyStats();
-        if (res.success && res.stats) {
-          setStats(res.stats);
-        }
-      } catch (err: any) {
-        console.warn('[Dashboard] Could not load user report stats:', err.message);
+  const loadDashboard = useCallback(async () => {
+    if (!user) return;
+    setDashboardLoading(true);
+    setDashboardError(null);
+
+    try {
+      const [summaryResponse, reportsResponse, petitionsResponse, notificationsResponse] = await Promise.all([
+        reportApi.getMySummary(),
+        reportApi.getMyReports({ page: 1, limit: 5 }),
+        participationApi.getMyPetitions({ page: 1, limit: 5 }),
+        notificationApi.getUnreadCount()
+      ]);
+
+      if (!summaryResponse.success || !summaryResponse.data?.byStatus) {
+        throw new Error(summaryResponse.message || 'Report statistics are unavailable.');
       }
-    }
-    if (user) {
-      loadStats();
+      if (!reportsResponse.success || !Array.isArray(reportsResponse.data)) {
+        throw new Error(reportsResponse.message || 'Recent reports are unavailable.');
+      }
+      if (!petitionsResponse.success || !Array.isArray(petitionsResponse.data)) {
+        throw new Error(petitionsResponse.message || 'Petition activity is unavailable.');
+      }
+      if (!notificationsResponse.success || typeof notificationsResponse.unreadCount !== 'number') {
+        throw new Error(notificationsResponse.message || 'Notification totals are unavailable.');
+      }
+
+      const byStatus = summaryResponse.data.byStatus;
+      const statusCount = (status: string) => Number(byStatus[status] || 0);
+      setStats({
+        totalReports: Number(summaryResponse.data.total || 0),
+        pendingReports: statusCount('Submitted'),
+        activeReports: ['Under Review', 'Verified', 'Assigned', 'In Progress']
+          .reduce((total, status) => total + statusCount(status), 0),
+        resolvedReports: statusCount('Resolved') + statusCount('Closed'),
+        petitionsSigned: Number(petitionsResponse.pagination?.total ?? petitionsResponse.data.length),
+        unreadNotifications: notificationsResponse.unreadCount
+      });
+
+      const recentActivities: DashboardActivity[] = [
+        ...reportsResponse.data.map((report: any) => ({
+          id: `report-${report.id}`,
+          kind: 'report' as const,
+          title: 'Report submitted',
+          description: `${report.title} · ${report.reference}`,
+          date: report.created_at,
+          href: `/reports/${encodeURIComponent(report.reference)}`
+        })),
+        ...petitionsResponse.data.map((participation: any) => ({
+          id: `petition-${participation.id}`,
+          kind: 'petition' as const,
+          title: 'Petition signed',
+          description: participation.petition.title,
+          date: participation.signed_at,
+          href: `/participate/petitions/${participation.petition.id}`
+        }))
+      ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 6);
+
+      setActivities(recentActivities);
+    } catch (error: any) {
+      setStats(null);
+      setActivities([]);
+      setDashboardError(error.message || 'We could not load your dashboard data.');
+    } finally {
+      setDashboardLoading(false);
     }
   }, [user]);
 
-  if (loading) {
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="w-8 h-8 border-4 border-navy-900 border-t-transparent rounded-full animate-spin"></div>
@@ -57,9 +116,8 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <Navbar />
 
-      <main className="flex-1 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 space-y-8">
+      <div className="flex-1 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 space-y-8">
         {/* Header Greeting */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-200">
           <div>
@@ -91,36 +149,39 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {dashboardError && (
+          <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between" role="alert">
+            <span>{dashboardError}</span>
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-red-300 bg-white px-3 font-semibold hover:bg-red-100"
+            >
+              <AlertCircle className="h-4 w-4" /> Retry
+            </button>
+          </div>
+        )}
+
         {/* Real Metrics Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          <StatCard
-            title="Total Submitted"
-            count={stats.submitted}
-            subtext="Community reports filed"
-            icon={FileText}
-            statusColor="navy"
-          />
-          <StatCard
-            title="Under Review"
-            count={stats.underReview}
-            subtext="Under staff review"
-            icon={Clock}
-            statusColor="amber"
-          />
-          <StatCard
-            title="Action Ongoing"
-            count={stats.inProgress}
-            subtext="Assigned to county liaison"
-            icon={AlertCircle}
-            statusColor="blue"
-          />
-          <StatCard
-            title="Resolved"
-            count={stats.resolved}
-            subtext="Fully resolved & verified"
-            icon={CheckCircle}
-            statusColor="green"
-          />
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-6 sm:gap-6" aria-busy={dashboardLoading}>
+          <Link to="/reports/my" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <StatCard title="Reports submitted" count={stats?.totalReports ?? '—'} subtext="All report statuses" icon={FileText} statusColor="navy" />
+          </Link>
+          <Link to="/reports/my" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <StatCard title="Pending review" count={stats?.pendingReports ?? '—'} subtext="Submitted, awaiting review" icon={Clock} statusColor="amber" />
+          </Link>
+          <Link to="/reports/my" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <StatCard title="Being handled" count={stats?.activeReports ?? '—'} subtext="Under review or in progress" icon={AlertCircle} statusColor="blue" />
+          </Link>
+          <Link to="/reports/my" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <StatCard title="Resolved / closed" count={stats?.resolvedReports ?? '—'} subtext="Resolved or closed reports" icon={CheckCircle} statusColor="green" />
+          </Link>
+          <Link to="/my-petitions" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <StatCard title="Petitions signed" count={stats?.petitionsSigned ?? '—'} subtext="Your recorded participation" icon={Vote} statusColor="gold" />
+          </Link>
+          <Link to="/notifications" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <StatCard title="Unread notifications" count={stats?.unreadNotifications ?? '—'} subtext="Updates for your account" icon={Bell} statusColor="blue" />
+          </Link>
         </div>
 
         {/* Quick Actions Grid */}
@@ -128,13 +189,25 @@ export default function DashboardPage() {
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4">
             Citizen Services
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-6">
             <QuickActionCard
               title="File Incident Report"
               description="Report public infrastructure faults, utility outages, or governance concerns."
               to="/reports/new"
               icon={FileText}
               badge="Article 35"
+            />
+            <QuickActionCard
+              title="My Reports"
+              description="Find your references and follow report status updates."
+              to="/reports/my"
+              icon={FileText}
+            />
+            <QuickActionCard
+              title="My Petitions"
+              description="Review petitions you have signed and their current status."
+              to="/my-petitions"
+              icon={Vote}
             />
             <QuickActionCard
               title="AI Information Check"
@@ -150,13 +223,19 @@ export default function DashboardPage() {
               icon={Vote}
               badge="Article 119"
             />
+            <QuickActionCard
+              title="Notifications"
+              description="Read updates and alerts associated with your account."
+              to="/notifications"
+              icon={Bell}
+            />
           </div>
         </div>
 
         {/* Recent Activity and Civic Info */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
-            <RecentActivity onReportClick={() => navigate('/reports/new')} />
+            <RecentActivity activities={activities} loading={dashboardLoading} />
           </div>
           <div className="space-y-4">
             <CivicInfoCard
@@ -171,9 +250,7 @@ export default function DashboardPage() {
             />
           </div>
         </div>
-      </main>
-
-      <Footer />
+      </div>
     </div>
   );
 }

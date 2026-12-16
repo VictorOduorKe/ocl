@@ -200,12 +200,38 @@ export const verificationApi = {
 export const notificationApi = {
   async getAll() {
     const response = await apiClient.get('/notifications');
-    return response.data;
+    const body = response.data;
+    if (!Array.isArray(body.data)) {
+      throw new Error('The notifications response is invalid.');
+    }
+
+    return {
+      ...body,
+      notifications: body.data.map((notification: {
+        id: number;
+        title: string;
+        message: string;
+        type: string;
+        is_read: boolean;
+        created_at: string;
+      }) => ({
+        id: notification.id,
+        title: notification.title,
+        message: notification.message,
+        type: notification.type,
+        isRead: notification.is_read,
+        createdAt: notification.created_at
+      }))
+    };
   },
 
   async getUnreadCount() {
     const response = await apiClient.get('/notifications/unread-count');
-    return response.data;
+    const unreadCount = response.data?.data?.unreadCount;
+    if (typeof unreadCount !== 'number') {
+      throw new Error('The unread notification count response is invalid.');
+    }
+    return { ...response.data, unreadCount };
   },
 
   async markAsRead(id: number | string) {
@@ -293,6 +319,11 @@ export const trustApi = {
 
 export const participationApi = {
   // Petitions
+  async getMyPetitions(params: any = {}) {
+    const response = await apiClient.get('/participation/my-petitions', { params });
+    return response.data;
+  },
+
   async listPetitions(params: any = {}) {
     const response = await apiClient.get('/participation/petitions', { params });
     return response.data;
@@ -456,18 +487,6 @@ export const participationApi = {
   }
 };
 
-export const milestoneApi = {
-  async getAll() {
-    const response = await apiClient.get('/milestones');
-    return response.data;
-  },
-
-  async getAuditHistory(id: number | string) {
-    const response = await apiClient.get(`/milestones/${id}/audits`);
-    return response.data;
-  }
-};
-
 export const moderatorApi = {
   async getDashboard() {
     const response = await apiClient.get('/moderator/dashboard');
@@ -496,7 +515,15 @@ export const moderatorApi = {
 
   async getReports(params: any = {}) {
     const response = await apiClient.get('/moderator/reports', { params });
-    return response.data;
+    const reportData = response.data.data;
+    return {
+      ...response.data,
+      data: {
+        ...(Array.isArray(reportData) ? {} : reportData),
+        items: Array.isArray(reportData) ? reportData : reportData?.items || [],
+        pagination: response.data.pagination || reportData?.pagination,
+      },
+    };
   },
 
   async updateReportStatus(id: number | string, data: any) {
@@ -776,7 +803,10 @@ export const countyLiaisonApi = {
 export const adminIncidentApi = {
   async listIncidents(params: any = {}) {
     const response = await apiClient.get('/admin/incidents', { params });
-    return response.data;
+    return {
+      ...response.data,
+      incidents: response.data.data,
+    };
   },
   async getAssignees() {
     const response = await apiClient.get('/admin/incidents/assignees');
@@ -784,7 +814,10 @@ export const adminIncidentApi = {
   },
   async getIncidentDetail(reference: string) {
     const response = await apiClient.get(`/admin/incidents/${encodeURIComponent(reference)}`);
-    return response.data;
+    return {
+      ...response.data,
+      incident: response.data.data,
+    };
   },
   async updateStatus(reference: string, data: any) {
     const response = await apiClient.patch(`/admin/incidents/${encodeURIComponent(reference)}/status`, data);
@@ -871,6 +904,17 @@ export const adminAlertApi = {
 };
 
 export const adminMilestoneApi = {
+  async createMilestone(data: {
+    milestone_code: string;
+    title: string;
+    description: string;
+    status: string;
+    order_index: number;
+    verification_criteria: string[];
+  }) {
+    const response = await apiClient.post('/admin/milestones', data);
+    return response.data;
+  },
   async getRoadmap() {
     const response = await apiClient.get('/admin/milestones');
     return response.data;
@@ -1397,6 +1441,17 @@ export const adminSubscriberApi = {
     apiClient.patch(`/admin/subscription-categories/${id}/toggle-status`).then(r => r.data),
 };
 
+export const seoApi = {
+  getPublicConfig: () => apiClient.get('/seo/public').then(r => r.data),
+};
+
+export const adminSeoApi = {
+  getSettings: () => apiClient.get('/admin/seo/settings').then(r => r.data),
+  updateSettings: (data: unknown) => apiClient.put('/admin/seo/settings', data).then(r => r.data),
+  updatePage: (pageKey: string, data: unknown) =>
+    apiClient.put(`/admin/seo/pages/${encodeURIComponent(pageKey)}`, data).then(r => r.data),
+};
+
 export const api = {
   ...adminApi,
   ...thematicAreaApi,
@@ -1405,4 +1460,6 @@ export const api = {
   ...newsletterApi,
   ...adminContactApi,
   ...adminSubscriberApi,
+  ...seoApi,
+  ...adminSeoApi,
 };

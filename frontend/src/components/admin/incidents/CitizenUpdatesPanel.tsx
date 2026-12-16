@@ -142,17 +142,17 @@ export default function CitizenUpdatesPanel({
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-gold-500 text-navy-950 font-bold text-[10px] flex items-center justify-center">
-                    {item.author?.name ? item.author.name.charAt(0) : 'O'}
+                    {item.author?.full_name ? item.author.full_name.charAt(0) : 'O'}
                   </div>
-                  <span className="font-bold text-navy-950">{item.author?.name || 'OCL Desk'}</span>
-                  <span className="text-[10px] text-stone-500">Official Notice</span>
+                  <span className="font-bold text-navy-950">{item.author?.full_name || 'OCL Desk'}</span>
+                  <span className="text-[10px] text-stone-500">{item.author?.role || 'Official Notice'}</span>
                 </div>
                 <span className="text-[10px] text-stone-400">{formatDate(item.created_at)}</span>
               </div>
 
               {/* Secure Text Display: No raw HTML rendering */}
               <p className="text-xs text-stone-800 whitespace-pre-wrap leading-relaxed">
-                {item.message}
+                {item.update_text}
               </p>
             </div>
           ))}

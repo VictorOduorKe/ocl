@@ -15,11 +15,15 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import { api } from '../../services/api';
 import { Programme } from '../../types';
+import { useSeoPageData } from '../../seo/SeoContext';
+import SeoPageContent from '../../seo/SeoPageContent';
 
 export default function ProgrammeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [programme, setProgramme] = useState<Programme | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: initialProgramme, setData: setSeoProgramme } = useSeoPageData<Programme>('programme');
+  const matchingInitialProgramme = initialProgramme?.slug === slug ? initialProgramme : null;
+  const [programme, setProgramme] = useState<Programme | null>(matchingInitialProgramme);
+  const [loading, setLoading] = useState(!matchingInitialProgramme);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,6 +34,7 @@ export default function ProgrammeDetailPage() {
         const resp = await api.getProgramme(slug);
         if (resp.success && resp.data) {
           setProgramme(resp.data);
+          setSeoProgramme(resp.data);
         } else {
           setError('Programme not found.');
         }
@@ -106,6 +111,8 @@ export default function ProgrammeDetailPage() {
                   </p>
                 )}
               </div>
+
+              <SeoPageContent pageKey="programme_detail" />
 
               {/* Thematic & Focus Areas Association */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

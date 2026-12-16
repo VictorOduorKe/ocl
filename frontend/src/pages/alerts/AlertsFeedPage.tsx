@@ -6,10 +6,13 @@ import Footer from '../../components/Footer';
 import AlertCard from '../../components/alerts/AlertCard';
 import { KENYAN_COUNTIES, ALERT_CATEGORIES } from '../../constants/alertConstants';
 import { Radio, Search, Filter } from 'lucide-react';
+import { useSeoPageData } from '../../seo/SeoContext';
+import SeoPageContent from '../../seo/SeoPageContent';
 
 export default function AlertsFeedPage() {
-  const [alerts, setAlerts] = useState<CivicAlert[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: initialAlerts } = useSeoPageData<CivicAlert[]>('alerts');
+  const [alerts, setAlerts] = useState<CivicAlert[]>(initialAlerts ?? []);
+  const [loading, setLoading] = useState(!initialAlerts);
   const [countyFilter, setCountyFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,6 +58,8 @@ export default function AlertsFeedPage() {
             </div>
           </div>
         </div>
+
+        <SeoPageContent pageKey="alerts" />
 
         {/* Filter Toolbar */}
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col md:flex-row items-center gap-4">

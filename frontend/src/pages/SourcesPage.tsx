@@ -3,15 +3,47 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { trustApi } from '../services/api';
 import { Database, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useSeoPageData } from '../seo/SeoContext';
+import SeoPageContent from '../seo/SeoPageContent';
+
+interface PublicSource {
+  id: number | string;
+  sourceName: string;
+  description?: string | null;
+  sourceUrl?: string | null;
+  trustTier?: string | null;
+}
+
+function normalizeSources(value: unknown[]): PublicSource[] {
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const source = item as Record<string, unknown>;
+    const name = source.sourceName ?? source.name;
+    if (typeof name !== 'string') return [];
+    const trustScore = source.trust_score ?? source.trustScore;
+    return [{
+      id: typeof source.id === 'number' || typeof source.id === 'string' ? source.id : name,
+      sourceName: name,
+      description: typeof source.description === 'string' ? source.description : null,
+      sourceUrl: typeof source.sourceUrl === 'string'
+        ? source.sourceUrl
+        : typeof source.website === 'string' ? source.website : null,
+      trustTier: typeof source.trustTier === 'string'
+        ? source.trustTier
+        : typeof trustScore === 'number' ? `Tier ${trustScore}` : null,
+    }];
+  });
+}
 
 export default function SourcesPage() {
-  const [sources, setSources] = useState<any[]>([]);
+  const { data: initialSources } = useSeoPageData<PublicSource[]>('sources');
+  const [sources, setSources] = useState<PublicSource[]>(initialSources ?? []);
 
   useEffect(() => {
     async function load() {
       try {
         const res = await trustApi.getSources();
-        if (res.data) setSources(res.data);
+        if (Array.isArray(res.data)) setSources(normalizeSources(res.data));
       } catch (err) {
         console.error('Failed to load sources:', err);
       }
@@ -28,6 +60,8 @@ export default function SourcesPage() {
             Transparent catalog of institutional data feeds, gazettes, and constitutional documents.
           </p>
         </div>
+
+        <SeoPageContent pageKey="sources" />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {sources.map((s) => (

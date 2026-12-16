@@ -101,7 +101,12 @@ class ReportController extends Controller
 
     public function show(Request $request, string $reference): JsonResponse
     {
-        $report = Report::with(['category', 'attachments', 'statusHistory', 'updates'])
+        $report = Report::with([
+            'category',
+            'attachments',
+            'statusHistory',
+            'updates.author:id,full_name,role',
+        ])
             ->where('reference', $reference)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
